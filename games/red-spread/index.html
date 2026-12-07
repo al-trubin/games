@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Red Spread — Parasite Apocalypse</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0b0d;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  canvas{display:block}
+  #view{position:fixed;inset:0;width:100vw;height:100vh}
+  #hud{position:fixed;left:10px;top:10px;pointer-events:none;display:flex;flex-direction:column;gap:4px;width:min(320px,55vw);z-index:2}
+  .row{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;text-shadow:0 1px 2px #000}
+  .bar{flex:1;height:9px;background:#0009;border-radius:5px;overflow:hidden;border:1px solid #fff3}
+  .bar>i{display:block;height:100%;width:50%;transition:width .1s}
+  .lbl{width:64px;font-size:11px;opacity:.9}
+  #title{font-size:16px}
+  #phase{font-size:12px;color:#ff7b7b}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;z-index:20}
+  #card{max-width:440px;max-height:90vh;overflow:auto;margin:16px;padding:22px;background:#17171b;border:1px solid #ff3b3b55;border-radius:14px;text-align:center;box-shadow:0 0 40px #ff000022}
+  #card h1{margin:0 0 6px;font-size:30px;color:#ff4545;letter-spacing:1px}
+  #card h2{margin:0 0 10px;font-size:16px;color:#ffb3b3;font-weight:600}
+  #card p{font-size:14px;line-height:1.45;color:#ccc;margin:8px 0}
+  #card .small{font-size:12px;color:#999}
+  button{font:inherit;-webkit-tap-highlight-color:transparent}
+  #go{margin-top:14px;padding:14px 34px;font-size:18px;font-weight:800;background:#ff3b3b;color:#fff;border:0;border-radius:12px;cursor:pointer}
+  #mini{position:fixed;right:10px;top:10px;border:1px solid #fff3;border-radius:6px;background:#000a;z-index:2}
+  #msg{position:fixed;left:0;right:0;top:30%;text-align:center;font-weight:800;font-size:24px;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .4s;z-index:3}
+  #chomp{position:fixed;inset:0;pointer-events:none;z-index:7;overflow:hidden;display:none}
+  #chomp .j{position:absolute;left:-5%;width:110%;height:55%;background:#3a0306}
+  #chomp .t{top:-60%;background:#3a0306 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='34'%3E%3Cpolygon points='0,0 20,34 40,0' fill='%23efe9dc'/%3E%3C/svg%3E") repeat-x bottom/40px 34px}
+  #chomp .b{bottom:-60%;background:#3a0306 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='34'%3E%3Cpolygon points='0,34 20,0 40,34' fill='%23efe9dc'/%3E%3C/svg%3E") repeat-x top/40px 34px}
+  #chomp.go .t{animation:jt .7s ease-in-out}
+  #chomp.go .b{animation:jb .7s ease-in-out}
+  @keyframes jt{0%{top:-60%}30%{top:-4%}62%{top:-4%}100%{top:-60%}}
+  @keyframes jb{0%{bottom:-60%}30%{bottom:-4%}62%{bottom:-4%}100%{bottom:-60%}}
+  #redfx{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 28%,rgba(190,0,0,.75) 70%,#a00000 100%);opacity:0;z-index:1}
+  #redtint{position:fixed;inset:0;pointer-events:none;background:#c00000;opacity:0;z-index:1;mix-blend-mode:multiply}
+  .th{position:fixed;width:0;height:0;pointer-events:none;z-index:3;display:none}
+  .th:before{content:'▲';position:absolute;left:-14px;top:-18px;font-size:28px;color:#ff3030;text-shadow:0 0 6px #000,0 0 2px #000}
+  .phases{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:10px}
+  .phases span{font-size:10px;padding:4px 2px;border-radius:4px;background:#2a2a30;color:#888}
+  .phases span.done{background:#5a1a1a;color:#ffb3b3}
+  .phases span.cur{background:#ff3b3b;color:#fff}
+  /* touch controls */
+  #touch{display:none}
+  #touch.show{display:block}
+  #joyBase{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:3px solid #ffffff55;background:#ffffff14;z-index:4;pointer-events:none}
+  #joyKnob{position:fixed;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#ffffffaa;box-shadow:0 2px 8px #0008;z-index:5;pointer-events:none}
+  #joyHint{position:fixed;font-size:11px;color:#fffa;z-index:4;pointer-events:none;text-shadow:0 1px 2px #000}
+  #fire{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;border:4px solid #ffd447;background:#3a3a1a88;color:#fff;font-weight:900;font-size:16px;z-index:6;touch-action:none}
+  #fire.on{background:#c9a000d0;transform:scale(.95)}
+  #team{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:none;gap:6px;z-index:6;background:#0008;padding:6px;border-radius:14px;border:1px solid #fff2}
+  #team.show{display:flex}
+  #team .tl{align-self:center;font-size:11px;color:#aaa;padding:0 4px;font-weight:700}
+  #team button{min-width:62px;height:46px;border-radius:10px;border:1px solid #fff4;background:#1c1f24;color:#fff;font-size:13px;font-weight:800;line-height:1.1;touch-action:manipulation}
+  #team button.on{background:#4ade80;color:#04210f;border-color:#4ade80}
+  #lookHint{position:fixed;right:150px;top:50%;font-size:13px;color:#fffb;z-index:4;pointer-events:none;text-shadow:0 1px 3px #000;display:none}
+  #crosshair{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:3;display:none}
+  #crosshair:before,#crosshair:after{content:'';position:absolute;background:#fffc;box-shadow:0 0 2px #000}
+  #crosshair:before{left:10px;top:0;width:2px;height:22px}
+  #crosshair:after{top:10px;left:0;height:2px;width:22px}
+  #pauseBtn{position:fixed;right:10px;top:100px;width:44px;height:44px;border-radius:10px;border:1px solid #fff4;background:#000a;color:#fff;font-size:18px;z-index:6}
+  #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;z-index:30;background:#111}
+</style>
+</head>
+<body>
+<div id="redtint"></div>
+<div id="redfx"></div>
+<div class="th"></div><div class="th"></div><div class="th"></div><div class="th"></div><div class="th"></div><div class="th"></div>
+<div id="chomp"><div class="j t"></div><div class="j b"></div></div>
+<div id="hud" style="display:none">
+  <div class="row"><span id="title">Day 1</span><span id="phase"></span></div>
+  <div class="row"><span class="lbl">Time</span><div class="bar"><i id="bTime" style="background:#ffd166"></i></div></div>
+  <div class="row"><span class="lbl">Health</span><div class="bar"><i id="bHp" style="background:#4ade80"></i></div></div>
+  <div class="row"><span class="lbl">Food</span><div class="bar"><i id="bFood" style="background:#f59e0b"></i></div></div>
+  <div class="row"><span class="lbl">Infection</span><div class="bar"><i id="bInf" style="background:#ef4444"></i></div></div>
+  <div class="row"><span class="lbl" id="ammoLbl">No gun</span><div class="bar"><i id="bFuel" style="background:#ffd447"></i></div></div>
+  <div class="row" style="font-size:11px;opacity:.85"><span id="stats"></span></div>
+</div>
+<canvas id="mini" width="120" height="90" style="display:none"></canvas>
+<button id="pauseBtn" style="display:none">⏸</button>
+<div id="team"><span class="tl">TEAM</span>
+  <button data-m="follow">👣<br>Follow</button><button data-m="ring">⭕<br>Ring</button><button data-m="stay">✋<br>Stay</button><button data-m="attack">⚔️<br>Attack</button>
+</div>
+<div id="lookHint">👆 drag here to look around</div>
+<div id="crosshair"></div>
+<div id="touch">
+  <div id="joyBase"></div><div id="joyKnob"></div><div id="joyHint">MOVE</div>
+  <button id="fire">🔫<br>SHOOT</button>
+</div>
+<div id="msg"></div>
+<div id="overlay"><div id="card"><h1>RED SPREAD</h1><p>Loading…</p></div></div>
+<div id="err"><div><h2 style="color:#ff5555">Couldn't start 3D</h2><p id="errText">Your browser couldn't load the 3D engine. Check your internet connection and reload.</p></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+if (typeof THREE === 'undefined'){ document.getElementById('err').style.display='flex'; return; }
+
+// ================= CONFIG =================
+const WW = 2000, WH = 1500;
+const LAST_DAY = 12;
+const MAX_MUT = 70; // keeps it smooth on tablets (and a bit easier)
+const MAX_ALLIES = 5;
+// Separate places you can be. Hideouts sit far outside the city so nothing in town can reach you there.
+const AREAS = {
+  city:   {x0:0, y0:0, x1:WW, y1:WH, name:'CITY'},
+  metro:  {x0:3000, y0:0, x1:3760, y1:420, name:'METRO', exit:{x:3060, y:62}, obs:[
+    {x:3000,y:322,w:760,h:98, ht:2, col:0x333333, kind:'pit'},
+    ...[3150,3290,3430,3570,3700].flatMap(x => [{x:x-11,y:110,w:22,h:22,ht:90,col:0x9aa0a8},{x:x-11,y:230,w:22,h:22,ht:90,col:0x9aa0a8}]),
+    {x:3210,y:168,w:56,h:12,ht:8,col:0x7a4e2d},{x:3500,y:168,w:56,h:12,ht:8,col:0x7a4e2d},
+    {x:3110,y:10,w:44,h:34,ht:30,col:0x3b5b8a}
+  ]},
+  garage: {x0:3000, y0:900, x1:3420, y1:1200, name:'GARAGE', exit:{x:3210, y:1172}, obs:[
+    {x:3050,y:950,w:52,h:96,ht:26,col:0xb3261e,kind:'car'},{x:3150,y:950,w:52,h:96,ht:26,col:0x2b5fa8,kind:'car'},
+    {x:3285,y:908,w:125,h:22,ht:50,col:0x6b5a40},{x:3330,y:1040,w:72,h:30,ht:18,col:0x7a6040},
+    {x:3018,y:1120,w:26,h:26,ht:22,col:0x3d6b3a},{x:3048,y:1128,w:22,h:22,ht:22,col:0x3d6b3a}
+  ]}
+};
+// small shops: tiny doors the big infected can't fit through. Shelves restock every morning.
+const SHOPS = [
+  {key:'shop0', name:'GROCERY',  sign:'#15803d', wall:'#e7efe0', floor:'#d9d4c7', stock:['food','food','food','ammo'], shelf:[0x4caf50,0xffc107,0xe53935]},
+  {key:'shop1', name:'PHARMACY', sign:'#dc2626', wall:'#eef2f6', floor:'#e5e7eb', stock:['med','med','food','med'],   shelf:[0xffffff,0xe53935,0x60a5fa]},
+  {key:'shop2', name:'GUN SHOP', sign:'#57534e', wall:'#8a8070', floor:'#6b6359', stock:['ammo','ammo','ammo','med'],  shelf:[0x3f3f46,0x65a30d,0xd4a017]},
+  {key:'shop3', name:'KIOSK',    sign:'#2563eb', wall:'#f1e6d0', floor:'#cbbfa8', stock:['food','ammo','med','food'],  shelf:[0xf97316,0x3b82f6,0xec4899]},
+];
+SHOPS.forEach((sh, i) => {
+  const x0 = 3000 + i*320, y0 = 1420, x1 = x0 + 190, y1 = y0 + 140;
+  AREAS[sh.key] = {x0, y0, x1, y1, name: sh.name, shop: true, exit: {x: x0 + 95, y: y1 - 18}, obs: [
+    {x:x0+18, y:y0+22, w:62, h:14, ht:32, col:0x8b6b4a, kind:'shelf', i:0},
+    {x:x0+110, y:y0+22, w:62, h:14, ht:32, col:0x8b6b4a, kind:'shelf', i:1},
+    {x:x0+18, y:y0+62, w:14, h:40, ht:28, col:0x8b6b4a, kind:'shelf', i:2},
+    {x:x0+140, y:y0+70, w:34, h:16, ht:16, col:0x4a4a4a, kind:'counter'}
+  ]};
+  sh.slots = [{x:x0+58, y:y0+52}, {x:x0+130, y:y0+52}, {x:x0+60, y:y0+95}, {x:x0+110, y:y0+100}];
+});
+function restockShops(){
+  for (const sh of SHOPS) sh.slots.forEach((sl, k) => {
+    if (!items.some(it => it.shop === sh.key && it.slot === k)) items.push({x:sl.x, y:sl.y, r:9, type:sh.stock[k], seed:Math.random()*6, area:sh.key, shop:sh.key, slot:k});
+  });
+}
+const areaOf = e => (e && e.area) || 'city';
+const PHASES = [
+  null,
+  {name:'Grinners',     desc:'The first ones touched grow BIG and blocky — square body, stiff arms, a red head and creepy ^ ^ eyes. Slow, but they spread it.', speed:42, hp:30, r:11, col:0xffffff},
+  {name:'Snake Necks',  desc:'Their necks grow long and wavy like a snake, with two big black eyes on top. Their arms reach up.', speed:52, hp:45, r:12, col:0xffffff},
+  {name:'Long Mouths',  desc:'GIANTS now — three times your size. Arms curl up like horns, a tiny head sits on a long wavy neck, and a long black mouth hangs down. Get close and it snaps shut on you.', speed:50, hp:90, r:16, col:0xffffff},
+  {name:'Flower Heads', desc:'The head splits open like a flower full of teeth. Get too close and the petals SNAP shut around you.', speed:62, hp:110, r:17, col:0xffffff},
+  {name:'Tall Ones',    desc:'Super tall and thin with ribs showing, long hair dragging on the ground, and a long black mouth high above you. They spit from up there.', speed:58, hp:120, r:15, col:0xffffff, spit:true},
+  {name:'Brutes',     desc:'Huge hunched giants with arms that drag on the ground. Takes a lot of bullets.', speed:56, hp:170, r:18, col:0xffffff, spit:true},
+  {name:'Splitters',  desc:'A second head grows out of their shoulder. Kill one and it bursts into two small ones.', speed:72, hp:90, r:15, col:0xffffff, spit:true, split:true},
+  {name:'Stalkers',   desc:'Very tall and thin with long arms — and see-through. You only notice them up close.', speed:90, hp:90, r:13, col:0xffffff, spit:true, split:true, stealth:true},
+  {name:'Hive Hosts', desc:'Red growths and tentacles burst out of their backs. They leak goo wherever they walk.', speed:66, hp:140, r:16, col:0xffffff, spit:true, split:true, trail:true},
+  {name:'APEX',       desc:'A giant with three black eyes, a crown of horns and a mouth wide enough to swallow you whole. Survive.', speed:96, hp:240, r:20, col:0xffffff, spit:true, split:true, trail:true}
+];
+// how each phase looks (all still human-shaped)
+const MUT_LOOK = {
+  1:{custom:true}, 2:{custom:true}, 3:{custom:true}, 4:{custom:true}, 5:{custom:true},
+  6:{neck:7,  eyes:true, mouth:true, brute:true, scale:2.1},
+  7:{neck:10, eyes:true, mouth:true, twin:true, scale:2.0},
+  8:{neck:14, eyes:true, mouth:true, tall:true, scale:2.5},
+  9:{neck:11, eyes:true, mouth:true, hive:true, scale:2.2},
+  10:{neck:10, eyes:true, mouth:true, brute:true, apex:true, hive:true, scale:3.0}
+};
+// ================= INPUT =================
+const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key===' ') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const touchEl = document.getElementById('touch');
+const joyBase = document.getElementById('joyBase'), joyKnob = document.getElementById('joyKnob'), joyHint = document.getElementById('joyHint');
+const burnBtn = document.getElementById('fire');
+const pov = true; // always first person
+let look = {id:null, x:0, y:0}, lookedOnce = false;
+const LOOK_K = 0.0032;
+function applyLook(dx, dy){
+  // natural: drag/scroll left -> look left, right -> right, up -> up, down -> down
+  if (!player || !G || !G.running) return;
+  player.heading += dx * LOOK_K;
+  player.pitch = Math.max(-1.1, Math.min(1.1, (player.pitch||0) - dy * LOOK_K));
+  if (!lookedOnce && Math.abs(dx)+Math.abs(dy) > 20){ lookedOnce = true; document.getElementById('lookHint').style.display = 'none'; }
+}
+let joy = {id:null, ox:0, oy:0, x:0, y:0, active:false};
+let burnHeld = false;
+function joyHome(){ return {x: 110 + 20, y: innerHeight - 130}; }
+function placeJoy(){
+  const h = joy.active ? {x:joy.ox, y:joy.oy} : joyHome();
+  joyBase.style.left = h.x+'px'; joyBase.style.top = h.y+'px';
+  let kx = h.x, ky = h.y;
+  if (joy.active){ const dx = joy.x-joy.ox, dy = joy.y-joy.oy, d = Math.hypot(dx,dy), k = d>60 ? 60/d : 1; kx += dx*k; ky += dy*k; }
+  joyKnob.style.left = kx+'px'; joyKnob.style.top = ky+'px';
+  joyHint.style.left = (h.x-17)+'px'; joyHint.style.top = (h.y+72)+'px';
+  joyHint.style.display = joy.active ? 'none' : 'block';
+}
+const setBurn = v => { burnHeld = v; burnBtn.classList.toggle('on', v); };
+
+// joystick: any touch on the left ~55% of the screen (that isn't on a button)
+function onTouchStart(e){
+  for (const t of e.changedTouches){
+    if (t.clientX >= innerWidth*0.45){ if (look.id === null) look = {id:t.identifier, x:t.clientX, y:t.clientY}; continue; }
+    if (joy.id === null){
+      joy = {id:t.identifier, ox:t.clientX, oy:t.clientY, x:t.clientX, y:t.clientY, active:true};
+      // if the touch starts near the resting base, anchor to the base so you can push immediately
+      const h = joyHome(); if (Math.hypot(t.clientX-h.x, t.clientY-h.y) < 80){ joy.ox = h.x; joy.oy = h.y; }
+    }
+  }
+  placeJoy();
+}
+function onTouchMove(e){ for (const t of e.changedTouches){ if (t.identifier===joy.id){ joy.x=t.clientX; joy.y=t.clientY; }
+    else if (t.identifier===look.id){ applyLook(t.clientX-look.x, t.clientY-look.y); look.x=t.clientX; look.y=t.clientY; } } placeJoy(); }
+function onTouchEnd(e){ for (const t of e.changedTouches){ if (t.identifier===joy.id){ joy.id=null; joy.active=false; } if (t.identifier===look.id) look.id = null; } placeJoy(); }
+
+burnBtn.addEventListener('touchstart', e => { setBurn(true); e.preventDefault(); e.stopPropagation(); }, {passive:false});
+burnBtn.addEventListener('touchend', e => { setBurn(false); e.preventDefault(); e.stopPropagation(); }, {passive:false});
+burnBtn.addEventListener('touchcancel', () => setBurn(false));
+burnBtn.addEventListener('mousedown', () => setBurn(true));
+addEventListener('mouseup', () => setBurn(false));
+
+// ================= THREE SETUP =================
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias:true});
+} catch(err){ document.getElementById('err').style.display='flex'; document.getElementById('errText').textContent = 'WebGL is not available on this device.'; return; }
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.id = 'view';
+document.body.prepend(renderer.domElement);
+const cvs = renderer.domElement;
+cvs.addEventListener('touchstart', e => { onTouchStart(e); e.preventDefault(); }, {passive:false});
+cvs.addEventListener('touchmove', e => { onTouchMove(e); e.preventDefault(); }, {passive:false});
+cvs.addEventListener('touchend', e => { onTouchEnd(e); e.preventDefault(); }, {passive:false});
+cvs.addEventListener('touchcancel', onTouchEnd);
+// mouse / trackpad: drag or scroll to look
+let mdrag = null;
+cvs.addEventListener('mousedown', e => { mdrag = {x:e.clientX, y:e.clientY}; });
+addEventListener('mousemove', e => { if (mdrag){ applyLook(e.clientX-mdrag.x, e.clientY-mdrag.y); mdrag = {x:e.clientX, y:e.clientY}; } });
+addEventListener('mouseup', () => { mdrag = null; });
+cvs.addEventListener('wheel', e => { applyLook(e.deltaX*0.6, e.deltaY*0.6); e.preventDefault(); }, {passive:false});
+
+const scene = new THREE.Scene();
+const DAY_SKY = new THREE.Color(0x9fc0d8), RED_SKY = new THREE.Color(0xb0705e), NIGHT_SKY = new THREE.Color(0x05060f);
+scene.background = DAY_SKY.clone();
+scene.fog = new THREE.Fog(DAY_SKY.clone(), 520, 1250);
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 3000);
+
+const hemi = new THREE.HemisphereLight(0xdfeaff, 0x3a3a2a, 0.85); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2dd, 0.85);
+sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera, {left:-420,right:420,top:420,bottom:-420,near:10,far:1400});
+scene.add(sun); scene.add(sun.target);
+const plight = new THREE.PointLight(0xffe6c0, 0, 520, 1.2); scene.add(plight);
+const flameLight = new THREE.PointLight(0xffcc55, 0, 180, 2); scene.add(flameLight);
+scene.add(camera);
+
+function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); placeJoy(); }
+addEventListener('resize', resize);
+
+// ground texture: grass, sidewalks, asphalt, lane lines, crosswalks, plaza paving
+const gcan = document.createElement('canvas'); gcan.width = 2048; gcan.height = 1536;
+const gx2 = gcan.getContext('2d');
+function paintGround(){
+  const x = gx2, S = 2048/WW;
+  x.setTransform(S,0,0,S,0,0);
+  x.fillStyle = '#4c7741'; x.fillRect(0,0,WW,WH);
+  for (let i=0;i<70;i++){ const px = Math.random()*WW, py = Math.random()*WH, r = 30+Math.random()*90, g = x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0, Math.random()<0.5 ? 'rgba(40,70,30,.45)' : 'rgba(110,140,70,.35)'); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px-r,py-r,r*2,r*2); }
+  speckle(x, WW, WH, 9000, ['#5a8a4c','#3f6636','#6d9a55','#47703c'], 0.8, 2.2);
+  // building pads + parked-car-free curbs
+  if (buildings) for (const b of buildings){ if (b.tree || b.car) continue; x.fillStyle = '#7d7c76'; x.fillRect(b.x-6, b.y-6, b.w+12, b.h+12); }
+  // trees get a little dirt circle
+  if (buildings) for (const b of buildings) if (b.tree){ x.fillStyle = 'rgba(70,50,30,.7)'; x.beginPath(); x.arc(b.x+4, b.y+4, 10, 0, 6.28); x.fill(); }
+  // sidewalks
+  x.fillStyle = '#a3a29b';
+  for (let gx=0; gx<=WW; gx+=250) x.fillRect(gx-35, 0, 70, WH);
+  for (let gy=0; gy<=WH; gy+=250) x.fillRect(0, gy-35, WW, 70);
+  x.strokeStyle = 'rgba(0,0,0,.15)'; x.lineWidth = 0.6;
+  for (let gx=0; gx<=WW; gx+=250){ for (let y=0;y<WH;y+=10){ x.beginPath(); x.moveTo(gx-35,y); x.lineTo(gx-25,y); x.moveTo(gx+25,y); x.lineTo(gx+35,y); x.stroke(); } }
+  for (let gy=0; gy<=WH; gy+=250){ for (let xx=0;xx<WW;xx+=10){ x.beginPath(); x.moveTo(xx,gy-35); x.lineTo(xx,gy-25); x.moveTo(xx,gy+25); x.lineTo(xx,gy+35); x.stroke(); } }
+  // asphalt
+  x.fillStyle = '#35373b';
+  for (let gx=0; gx<=WW; gx+=250) x.fillRect(gx-25, 0, 50, WH);
+  for (let gy=0; gy<=WH; gy+=250) x.fillRect(0, gy-25, WW, 50);
+  // curb edge
+  x.fillStyle = '#c9c7bf';
+  for (let gx=0; gx<=WW; gx+=250){ x.fillRect(gx-26, 0, 1.6, WH); x.fillRect(gx+24.4, 0, 1.6, WH); }
+  for (let gy=0; gy<=WH; gy+=250){ x.fillRect(0, gy-26, WW, 1.6); x.fillRect(0, gy+24.4, WW, 1.6); }
+  // re-open the intersections
+  x.fillStyle = '#35373b';
+  for (let gx=0; gx<=WW; gx+=250) for (let gy=0; gy<=WH; gy+=250) x.fillRect(gx-25, gy-25, 50, 50);
+  // asphalt grain + cracks
+  x.save(); x.beginPath(); for (let gx=0; gx<=WW; gx+=250) x.rect(gx-25,0,50,WH); for (let gy=0; gy<=WH; gy+=250) x.rect(0,gy-25,WW,50); x.clip();
+  speckle(x, WW, WH, 14000, ['#2c2e31','#414449','#3a3c40','#26282b'], 0.6, 1.6);
+  x.strokeStyle = 'rgba(15,15,15,.6)'; x.lineWidth = 0.6;
+  for (let i=0;i<120;i++){ let px = Math.random()*WW, py = Math.random()*WH; x.beginPath(); x.moveTo(px,py); for (let k=0;k<5;k++){ px += (Math.random()-0.5)*14; py += (Math.random()-0.5)*14; x.lineTo(px,py); } x.stroke(); }
+  x.restore();
+  // lane markings
+  x.fillStyle = '#e8c840';
+  for (let gx=0; gx<=WW; gx+=250) for (let y=0; y<WH; y+=24){ const gy = Math.round(y/250)*250; if (Math.abs(y-gy) < 40) continue; x.fillRect(gx-1, y, 2, 12); }
+  for (let gy=0; gy<=WH; gy+=250) for (let xx=0; xx<WW; xx+=24){ const gx = Math.round(xx/250)*250; if (Math.abs(xx-gx) < 40) continue; x.fillRect(xx, gy-1, 12, 2); }
+  // crosswalks
+  x.fillStyle = 'rgba(240,240,235,.92)';
+  for (let gx=0; gx<=WW; gx+=250) for (let gy=0; gy<=WH; gy+=250){
+    for (let k=-22; k<22; k+=7){ x.fillRect(gx+k, gy+27, 4, 10); x.fillRect(gx+k, gy-37, 4, 10); x.fillRect(gx+27, gy+k, 10, 4); x.fillRect(gx-37, gy+k, 10, 4); }
+  }
+  // plaza paving
+  const cx = WW/2, cy = WH/2;
+  x.fillStyle = '#b8ad98'; x.beginPath(); x.arc(cx, cy, 125, 0, 6.28); x.fill();
+  x.strokeStyle = 'rgba(80,70,55,.35)'; x.lineWidth = 0.8;
+  for (let r=40; r<125; r+=9){ x.beginPath(); x.arc(cx, cy, r, 0, 6.28); x.stroke(); }
+  for (let a=0; a<6.28; a+=0.12){ x.beginPath(); x.moveTo(cx+Math.cos(a)*40, cy+Math.sin(a)*40); x.lineTo(cx+Math.cos(a)*125, cy+Math.sin(a)*125); x.stroke(); }
+  x.strokeStyle = '#8f8574'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, 125, 0, 6.28); x.stroke();
+  x.setTransform(1,0,0,1,0,0);
+  if (typeof groundTex !== 'undefined') groundTex.needsUpdate = true;
+}
+const groundTex = new THREE.CanvasTexture(gcan);
+groundTex.anisotropy = 8;
+const groundMat = new THREE.MeshLambertMaterial({map: groundTex});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), groundMat);
+ground.rotation.x = -Math.PI/2; ground.position.set(WW/2, 0, WH/2); ground.receiveShadow = true;
+scene.add(ground);
+// outer land so the edge doesn't look like a void
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(WW*3, WH*3), new THREE.MeshLambertMaterial({color:0x3e6436}));
+outer.rotation.x = -Math.PI/2; outer.position.set(WW/2, -0.5, WH/2); scene.add(outer);
+// fountain
+const fountain = new THREE.Mesh(new THREE.CylinderGeometry(30,34,8,24), new THREE.MeshLambertMaterial({color:0x8a8a80}));
+fountain.position.set(WW/2, 4, WH/2); fountain.receiveShadow = true; scene.add(fountain);
+const water = new THREE.Mesh(new THREE.CylinderGeometry(26,26,1,24), new THREE.MeshLambertMaterial({color:0x5b9ab0, emissive:0x10303a}));
+water.position.set(WW/2, 8.2, WH/2); scene.add(water);
+
+// shared geometries
+const GEO = {
+  sphere: new THREE.SphereGeometry(1, 16, 12),
+  lowSphere: new THREE.SphereGeometry(1, 8, 6),
+  ico: new THREE.IcosahedronGeometry(1, 1),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
+  cone: (() => { const g = new THREE.ConeGeometry(1, 1, 5); g.translate(0, 0.5, 0); return g; })(),
+  box: new THREE.BoxGeometry(1,1,1),
+  ico0: new THREE.IcosahedronGeometry(1, 0),
+  torus: new THREE.TorusGeometry(1, 0.12, 6, 14),
+};
+const gooMat = new THREE.MeshLambertMaterial({color:0x8a0c18, emissive:0x3a0006}); gooMat.userData.shared = true;
+const gooCoreMat = new THREE.MeshBasicMaterial({color:0xff2a3c}); gooCoreMat.userData.shared = true;
+const skinMat = new THREE.MeshLambertMaterial({color:0xf1d3b3}); skinMat.userData.shared = true;
+const spitMat = new THREE.MeshBasicMaterial({color:0xc4ff3a}); spitMat.userData.shared = true;
+const bulletMat = new THREE.MeshBasicMaterial({color:0xfff3a0}); bulletMat.userData.shared = true;
+const eyeMat = new THREE.MeshBasicMaterial({color:0xffee55}); eyeMat.userData.shared = true;
+
+// ================= TEXTURES (all painted in code) =================
+function makeCanvas(w,h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function toTex(c, rx, ry){ const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry); return t; }
+function speckle(x, w, h, n, cols, s0, s1){ for (let i=0;i<n;i++){ x.fillStyle = cols[i % cols.length]; const z = s0 + Math.random()*(s1-s0); x.fillRect(Math.random()*w, Math.random()*h, z, z); } }
+const shared = m => { m.userData.shared = true; return m; };
+
+// building facades: brick, concrete, stucco, glass office (+ a night "lit windows" map for each)
+const FACADES = [
+  {base:'#8a4b3a', mortar:'#6a3527', brick:true, frame:'#e3dccd'},
+  {base:'#a7a39a', frame:'#5f5c57'},
+  {base:'#d2be9c', frame:'#f4efe6'},
+  {base:'#3b5470', frame:'#a9bccd', glass:true},
+  {base:'#6f7f72', frame:'#e8e4da', brick:true, mortar:'#5a675c'},
+];
+function facadeTextures(st){
+  const [c,x] = makeCanvas(256,256), [ce,xe] = makeCanvas(256,256);
+  x.fillStyle = st.base; x.fillRect(0,0,256,256);
+  speckle(x,256,256,1600,['rgba(0,0,0,.09)','rgba(255,255,255,.07)'],1,3);
+  if (st.brick){ x.strokeStyle = st.mortar; x.lineWidth = 1.2;
+    for (let y=0;y<256;y+=8){ x.beginPath(); x.moveTo(0,y); x.lineTo(256,y); x.stroke();
+      for (let bx=((y/8)%2)*8; bx<256; bx+=16){ x.beginPath(); x.moveTo(bx,y); x.lineTo(bx,y+8); x.stroke(); } } }
+  xe.fillStyle = '#000'; xe.fillRect(0,0,256,256);
+  for (let r=0;r<4;r++){
+    if (!st.glass){ x.fillStyle = 'rgba(0,0,0,.14)'; x.fillRect(0, r*64+61, 256, 3); }
+    for (let cl=0;cl<4;cl++){
+      const wx = cl*64 + (st.glass?3:14), wy = r*64 + (st.glass?5:11), ww = st.glass?58:36, wh = st.glass?54:40;
+      x.fillStyle = st.frame; x.fillRect(wx-3, wy-3, ww+6, wh+6);
+      const g = x.createLinearGradient(wx, wy, wx+ww, wy+wh); g.addColorStop(0,'#2a3c52'); g.addColorStop(0.45,'#6d8aa8'); g.addColorStop(1,'#1a2633');
+      x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
+      x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.moveTo(wx+4,wy+wh-4); x.lineTo(wx+ww*0.5,wy+4); x.lineTo(wx+ww*0.65,wy+4); x.lineTo(wx+ww*0.15,wy+wh-4); x.fill();
+      x.fillStyle = st.frame; x.fillRect(wx + ww/2 - 1.5, wy, 3, wh); x.fillRect(wx, wy + wh*0.4, ww, 2.5);
+      if (!st.glass){ x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(wx-5, wy+wh+3, ww+10, 4); }
+      if (Math.random() < 0.5){ xe.fillStyle = ['#ffd27a','#ffe7aa','#ffbf5c','#d6ecff','#ffd9a0'][Math.floor(Math.random()*5)]; xe.fillRect(wx, wy, ww, wh); }
+    }
+  }
+  return {map: toTex(c), emi: toTex(ce)};
+}
+const FACADE_MATS = FACADES.map(st => { const t = facadeTextures(st); return shared(new THREE.MeshLambertMaterial({map:t.map, emissive:0xffffff, emissiveMap:t.emi, emissiveIntensity:0})); });
+const roofMat = shared(new THREE.MeshLambertMaterial({map: (() => { const [c,x] = makeCanvas(128,128); x.fillStyle = '#4b4b4e'; x.fillRect(0,0,128,128);
+  speckle(x,128,128,2200,['#3a3a3c','#5c5c60','#2d2d30','#6a6a6e'],1,2.6); return toTex(c); })()}));
+const roofDetailMat = shared(new THREE.MeshLambertMaterial({vertexColors:true}));
+function buildingGeo(w, ht, d){
+  const g = new THREE.BoxGeometry(w, ht, d), uv = g.attributes.uv;
+  const dims = [[d,ht,96,88],[d,ht,96,88],[w,d,64,64],[w,d,64,64],[w,ht,96,88],[w,ht,96,88]];
+  for (let f=0; f<6; f++){ const [fw,fh,tw,th] = dims[f]; for (let k=0;k<4;k++){ const i = f*4+k; uv.setXY(i, uv.getX(i)*fw/tw, uv.getY(i)*fh/th); } }
+  uv.needsUpdate = true; return g;
+}
+
+// mutant skin: blotchy flesh, veins and boils
+const fleshTex = (() => { const [c,x] = makeCanvas(256,256);
+  x.fillStyle = '#e2b3a8'; x.fillRect(0,0,256,256);
+  for (let i=0;i<60;i++){ const gx = Math.random()*256, gy = Math.random()*256, r = 8+Math.random()*30, g = x.createRadialGradient(gx,gy,0,gx,gy,r);
+    g.addColorStop(0, ['rgba(120,20,40,.35)','rgba(90,30,90,.3)','rgba(255,220,200,.3)'][i%3]); g.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(gx-r,gy-r,r*2,r*2); }
+  x.strokeStyle = 'rgba(90,0,20,.75)';
+  for (let v=0; v<26; v++){ let px = Math.random()*256, py = Math.random()*256; x.lineWidth = 0.8 + Math.random()*2.2; x.beginPath(); x.moveTo(px,py);
+    for (let k=0;k<14;k++){ px += (Math.random()-0.5)*26; py += (Math.random()-0.5)*26; x.lineTo(px,py); } x.stroke(); }
+  for (let i=0;i<40;i++){ const bx = Math.random()*256, by = Math.random()*256, br = 2+Math.random()*5;
+    x.fillStyle = 'rgba(230,210,90,.9)'; x.beginPath(); x.arc(bx,by,br,0,6.28); x.fill();
+    x.fillStyle = 'rgba(255,255,230,.8)'; x.beginPath(); x.arc(bx-br*0.3,by-br*0.3,br*0.35,0,6.28); x.fill(); }
+  return toTex(c); })();
+
+// goo: wet red slime with bubbles and dark veins (also glows)
+const gooTex = (() => { const [c,x] = makeCanvas(256,256);
+  x.fillStyle = '#6e0410'; x.fillRect(0,0,256,256);
+  speckle(x,256,256,900,['#8a0a1a','#520010','#a51326'],2,6);
+  x.strokeStyle = 'rgba(30,0,5,.8)';
+  for (let v=0; v<18; v++){ let px = Math.random()*256, py = Math.random()*256; x.lineWidth = 1 + Math.random()*2.5; x.beginPath(); x.moveTo(px,py);
+    for (let k=0;k<10;k++){ px += (Math.random()-0.5)*40; py += (Math.random()-0.5)*40; x.lineTo(px,py); } x.stroke(); }
+  for (let i=0;i<70;i++){ const bx = Math.random()*256, by = Math.random()*256, br = 2+Math.random()*9;
+    const g = x.createRadialGradient(bx-br*0.3,by-br*0.3,0,bx,by,br); g.addColorStop(0,'rgba(255,140,150,.95)'); g.addColorStop(0.5,'rgba(230,40,60,.7)'); g.addColorStop(1,'rgba(120,0,15,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(bx,by,br,0,6.28); x.fill(); }
+  return toTex(c); })();
+gooMat.map = gooTex; gooMat.emissiveMap = gooTex; gooMat.emissive.setHex(0xff3030); gooMat.needsUpdate = true;
+gooCoreMat.map = gooTex; gooCoreMat.color.setHex(0xff8090); gooCoreMat.needsUpdate = true;
+
+// item textures
+function itemTex(kind){ const [c,x] = makeCanvas(128,128);
+  if (kind === 'food'){ x.fillStyle = '#e8781e'; x.fillRect(0,0,128,128); x.fillStyle = '#fff3d6'; x.fillRect(0,40,128,48);
+    x.fillStyle = '#b8410e'; x.font = 'bold 30px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('FOOD', 64, 65);
+    x.fillStyle = '#c9c9c9'; x.fillRect(0,0,128,8); x.fillRect(0,120,128,8); }
+  else if (kind === 'ammo'){ x.fillStyle = '#4b5320'; x.fillRect(0,0,128,128); speckle(x,128,128,500,['rgba(0,0,0,.15)','rgba(255,255,255,.06)'],1,3);
+    x.fillStyle = '#e6c200'; x.fillRect(0,86,128,12); x.font = 'bold 30px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AMMO', 64, 52);
+    x.strokeStyle = '#2f3414'; x.lineWidth = 4; x.strokeRect(4,4,120,120); }
+  else { x.fillStyle = '#f4f4f4'; x.fillRect(0,0,128,128); x.fillStyle = '#d61f1f'; x.fillRect(48,22,32,84); x.fillRect(22,48,84,32);
+    x.strokeStyle = '#cfcfcf'; x.lineWidth = 6; x.strokeRect(3,3,122,122); }
+  return toTex(c); }
+const ITEM_MATS = { food: shared(new THREE.MeshLambertMaterial({map:itemTex('food')})), ammo: shared(new THREE.MeshLambertMaterial({map:itemTex('ammo')})),
+  med: shared(new THREE.MeshLambertMaterial({map:itemTex('med')})), tin: shared(new THREE.MeshLambertMaterial({color:0xd0d0d0})) };
+
+// people: one merged, vertex-coloured body + two swinging legs
+const SKINS = [0xf1d3b3, 0xd9a77e, 0x8d5a3b];
+const HAIRS = [0x2a1c12, 0x5a3a1e, 0x111111, 0xc9a35a, 0x8a3b1c];
+const SHIRTS = [0x3b82f6, 0xef4444, 0xf59e0b, 0x10b981, 0x8b5cf6, 0xec4899, 0xf3f4f6, 0x6b7280, 0x0ea5e9, 0xeab308];
+const ALLY_SHIRTS = [0x3f6b34, 0x55702e, 0x2f5a3f];
+const PANTS = [0x2b3a55, 0x3a3a3a, 0x4a3b2a, 0x1f2a44].map(c => shared(new THREE.MeshLambertMaterial({color:c})));
+const personMat = shared(new THREE.MeshLambertMaterial({vertexColors:true}));
+const personGeoCache = {};
+function personGeo(shirt, hair, skin){
+  const key = shirt+'_'+hair+'_'+skin; if (personGeoCache[key]) return personGeoCache[key];
+  const S = new THREE.Color(shirt), Hc = new THREE.Color(HAIRS[hair]), K = new THREE.Color(SKINS[skin]), E = new THREE.Color(0x151515), B = S.clone().multiplyScalar(0.7);
+  return personGeoCache[key] = mergeGeos([
+    [GEO.cyl, partMatrix(V3(0,15,0), null, V3(5.6,12,4.6)), S],
+    [GEO.cyl, partMatrix(V3(0,9.6,0), null, V3(5.8,1.4,4.8)), B],
+    [GEO.cyl, partMatrix(V3(0,21.6,0), null, V3(2,1.6,2)), K],
+    [GEO.sphere, partMatrix(V3(0,25.6,0), null, V3(4.6,4.9,4.6)), K],
+    [GEO.sphere, partMatrix(V3(-0.7,27.5,0), null, V3(5,3.2,5)), Hc],
+    [GEO.box, partMatrix(V3(4.3,26.2,1.6), null, V3(0.8,1.1,1.1)), E],
+    [GEO.box, partMatrix(V3(4.3,26.2,-1.6), null, V3(0.8,1.1,1.1)), E],
+    [GEO.cyl, partMatrix(V3(0,14.6,7), null, V3(1.7,10,1.7)), S],
+    [GEO.cyl, partMatrix(V3(0,14.6,-7), null, V3(1.7,10,1.7)), S],
+    [GEO.sphere, partMatrix(V3(0,9.2,7), null, V3(1.8,1.8,1.8)), K],
+    [GEO.sphere, partMatrix(V3(0,9.2,-7), null, V3(1.8,1.8,1.8)), K],
+  ]);
+}
+
+// sky dome, stars and sun
+const skyMat = new THREE.ShaderMaterial({ uniforms:{top:{value:new THREE.Color(0x3d7cc9)}, bottom:{value:new THREE.Color(0xbfd6ea)}},
+  vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y*1.8+0.05,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, pow(h,0.8)),1.0); }',
+  side:THREE.BackSide, depthWrite:false, fog:false });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 24, 12), skyMat); sky.renderOrder = -2; scene.add(sky);
+const stars = (() => { const pts = []; for (let i=0;i<500;i++){ const a = Math.random()*6.28, e = Math.acos(Math.random()*0.92); pts.push(Math.cos(a)*Math.sin(e)*2200, Math.cos(e)*2200, Math.sin(a)*Math.sin(e)*2200); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({color:0xffffff, size:2.2, sizeAttenuation:false, transparent:true, opacity:0, fog:false, depthWrite:false})); m.renderOrder = -1; scene.add(m); return m; })();
+const sunSprite = (() => { const [c,x] = makeCanvas(128,128); const g = x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,240,1)'); g.addColorStop(0.18,'rgba(255,245,200,1)'); g.addColorStop(0.35,'rgba(255,220,150,.35)'); g.addColorStop(1,'rgba(255,200,120,0)');
+  x.fillStyle = g; x.fillRect(0,0,128,128);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false, fog:false, blending:THREE.AdditiveBlending}));
+  sp.scale.set(420,420,1); sp.renderOrder = -1; scene.add(sp); return sp; })();
+const SUN_DIR = new THREE.Vector3(0.55, 0.42, -0.72).normalize();
+const SKY = { dayTop:new THREE.Color(0x3d7cc9), dayHor:new THREE.Color(0xc2d8ea), redTop:new THREE.Color(0x6e2a26), redHor:new THREE.Color(0xd99070),
+  nightTop:new THREE.Color(0x01030b), nightHor:new THREE.Color(0x0e1528) };
+const skyTop = new THREE.Color(), skyHor = new THREE.Color();
+
+// street furniture materials
+const lampHeadMat = shared(new THREE.MeshBasicMaterial({color:0xbbbbbb}));
+const metalMat = shared(new THREE.MeshLambertMaterial({color:0x3c3f44}));
+const treeMat = shared(new THREE.MeshLambertMaterial({vertexColors:true}));
+const carMat = shared(new THREE.MeshLambertMaterial({vertexColors:true}));
+
+const groups = {};
+for (const n of ['build','civ','mut','goo','item','spit','bullet','ally']) { groups[n] = new THREE.Group(); scene.add(groups[n]); }
+
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
+function partMatrix(pos, quat, scl){ return new THREE.Matrix4().compose(pos, quat || new THREE.Quaternion(), scl); }
+function mergeGeos(parts){
+  const pos = [], nor = [], idx = [], col = [], uvs = []; let off = 0;
+  const hasCol = parts.some(p => p[2]), hasUv = parts.every(p => p[0].attributes && p[0].attributes.uv);
+  for (const [g0, mtx, c] of parts){
+    const g = g0.clone(); g.applyMatrix4(mtx);
+    const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+    const cc = c ? (c.isColor ? c : new THREE.Color(c)) : null;
+    for (let i=0;i<p.count;i++){
+      pos.push(p.getX(i),p.getY(i),p.getZ(i)); nor.push(n.getX(i),n.getY(i),n.getZ(i));
+      if (hasCol){ if (cc) col.push(cc.r,cc.g,cc.b); else col.push(1,1,1); }
+      if (hasUv) uvs.push(uv.getX(i), uv.getY(i));
+    }
+    if (g.index) for (let i=0;i<g.index.count;i++) idx.push(g.index.getX(i)+off);
+    else for (let i=0;i<p.count;i++) idx.push(i+off);
+    off += p.count; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor,3));
+  if (hasCol) out.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+  if (hasUv) out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+  out.setIndex(idx); return out;
+}
+const V3 = (x,y,z) => new THREE.Vector3(x,y,z);
+function disposeObj(o){ o.traverse(c => {
+  if (c.material) for (const m of (Array.isArray(c.material) ? c.material : [c.material])) if (!(m.userData && m.userData.shared)) m.dispose();
+  if (c.userData && c.userData.ownGeo) c.geometry.dispose(); }); }
+
+// ================= WORLD =================
+let buildings, civs, mutants, goo, items, bullets, spits, allies, doors, player, G;
+const rnd = (a,b) => a + Math.random()*(b-a);
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+const BCOLS = [0x5a6070, 0x6b5a52, 0x56685e, 0x62606e, 0x7a6a58, 0x4f5a6a];
+function makeCity(){
+  buildings = [];
+  for (let i=groups.build.children.length-1;i>=0;i--){ const c = groups.build.children[i]; groups.build.remove(c); disposeObj(c); }
+  const block = 250, road = 70, roofParts = [], parks = [];
+  for (let gx = 0; gx < WW; gx += block) for (let gy = 0; gy < WH; gy += block){
+    const cxm = gx + block/2, cym = gy + block/2;
+    if (Math.abs(cxm - WW/2) < 260 && Math.abs(cym - WH/2) < 200) continue; // plaza
+    if (Math.random() < 0.14){ parks.push({gx, gy}); continue; } // park
+    const w = rnd(90, block-road), h = rnd(90, block-road);
+    const ht = 22 * Math.floor(rnd(2, 7.99)) + 4;
+    const b = {x: gx + road/2 + rnd(0, block-road-w), y: gy + road/2 + rnd(0, block-road-h), w, h, ht};
+    buildings.push(b);
+    const fm = FACADE_MATS[Math.floor(Math.random()*FACADE_MATS.length)];
+    const mesh = new THREE.Mesh(buildingGeo(w, ht, h), [fm, fm, roofMat, roofMat, fm, fm]);
+    mesh.position.set(b.x + w/2, ht/2, b.y + h/2); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.ownGeo = true;
+    groups.build.add(mesh);
+    // parapet + rooftop units
+    const pc = 0x6f6e6a, cx0 = b.x + w/2, cz0 = b.y + h/2;
+    roofParts.push([GEO.box, partMatrix(V3(cx0, ht+2.5, b.y+1.5), null, V3(w, 5, 3)), pc], [GEO.box, partMatrix(V3(cx0, ht+2.5, b.y+h-1.5), null, V3(w, 5, 3)), pc],
+                   [GEO.box, partMatrix(V3(b.x+1.5, ht+2.5, cz0), null, V3(3, 5, h)), pc], [GEO.box, partMatrix(V3(b.x+w-1.5, ht+2.5, cz0), null, V3(3, 5, h)), pc]);
+    for (let k=0; k<1+Math.floor(Math.random()*3); k++){
+      const ux = b.x + rnd(14, w-14), uz = b.y + rnd(14, h-14);
+      if (Math.random() < 0.3) roofParts.push([GEO.cyl, partMatrix(V3(ux, ht+11, uz), null, V3(7, 18, 7)), 0x8a6a4a]);
+      else roofParts.push([GEO.box, partMatrix(V3(ux, ht+5, uz), null, V3(rnd(10,18), 10, rnd(10,16))), 0xb8bcc0]);
+    }
+  }
+  if (roofParts.length){ const rm = new THREE.Mesh(mergeGeos(roofParts), roofDetailMat); rm.userData.ownGeo = true; rm.castShadow = true; groups.build.add(rm); }
+
+  // trees: parks + around the plaza
+  const trunks = [], crowns = [];
+  const addTree = (tx, tz) => {
+    if (blocked(tx, tz, 10)) return;
+    const s = rnd(0.8, 1.3);
+    trunks.push([GEO.cyl, partMatrix(V3(tx, 12*s, tz), null, V3(2.6*s, 24*s, 2.6*s)), 0x5b4130]);
+    const greens = [0x2f6b2a, 0x3d7d33, 0x4a8a3a, 0x356f2f];
+    for (let k=0;k<3;k++) crowns.push([GEO.ico0, partMatrix(V3(tx + rnd(-5,5)*s, (30 + k*6)*s, tz + rnd(-5,5)*s), null, V3(rnd(11,15)*s, rnd(10,13)*s, rnd(11,15)*s)), greens[(k+Math.floor(tx))%4]]);
+    buildings.push({x:tx-3, y:tz-3, w:6, h:6, ht:30, tree:true});
+  };
+  for (const p of parks) for (let k=0;k<7;k++) addTree(p.gx + rnd(55, 195), p.gy + rnd(55, 195));
+  for (let a=0; a<6.28; a+=0.55) addTree(WW/2 + Math.cos(a)*150, WH/2 + Math.sin(a)*150);
+  if (trunks.length){
+    const tm = new THREE.Mesh(mergeGeos(trunks), treeMat); tm.userData.ownGeo = true; tm.castShadow = true; groups.build.add(tm);
+    const cm = new THREE.Mesh(mergeGeos(crowns), treeMat); cm.userData.ownGeo = true; cm.castShadow = true; groups.build.add(cm);
+  }
+
+  // street lamps at every corner (heads glow at night)
+  const poles = [], heads = [];
+  for (let gx=0; gx<=WW; gx+=250) for (let gy=0; gy<=WH; gy+=250){
+    const lx = gx + 30, lz = gy + 30; if (lx > WW-5 || lz > WH-5) continue;
+    poles.push([GEO.cyl, partMatrix(V3(lx, 27, lz), null, V3(1.3, 54, 1.3))]);
+    poles.push([GEO.box, partMatrix(V3(lx-6, 53.5, lz-6), new THREE.Quaternion().setFromAxisAngle(V3(0,1,0), Math.PI/4), V3(17, 1.6, 1.6))]);
+    heads.push([GEO.box, partMatrix(V3(lx-11.5, 52, lz-11.5), null, V3(6, 2.4, 4))]);
+  }
+  { const pm = new THREE.Mesh(mergeGeos(poles), metalMat); pm.userData.ownGeo = true; groups.build.add(pm);
+    const hm = new THREE.Mesh(mergeGeos(heads), lampHeadMat); hm.userData.ownGeo = true; groups.build.add(hm); }
+
+  // parked cars along the curbs (you have to walk around them)
+  const bodies = [], darks = [];
+  const CAR_COLS = [0xb91c1c, 0x1d4ed8, 0xf5f5f4, 0x111827, 0x9ca3af, 0x15803d, 0xca8a04, 0x7c2d12];
+  for (let n=0, tries=0; n<26 && tries<300; tries++){
+    const vertical = Math.random() < 0.5;
+    const road = 250 * (1 + Math.floor(Math.random() * ((vertical ? WW : WH)/250 - 1)));
+    const along = 250*Math.floor(Math.random()*((vertical ? WH : WW)/250)) + rnd(70, 180);
+    const side = Math.random() < 0.5 ? -17 : 17;
+    const cx1 = vertical ? road + side : along, cz1 = vertical ? along : road + side;
+    const cw = vertical ? 18 : 38, cd = vertical ? 38 : 18;
+    if (Math.hypot(cx1-WW/2, cz1-WH/2) < 160 || blocked(cx1, cz1, 24)) continue;
+    const col = CAR_COLS[n % CAR_COLS.length];
+    bodies.push([GEO.box, partMatrix(V3(cx1, 7.5, cz1), null, V3(cw, 8, cd)), col]);
+    bodies.push([GEO.box, partMatrix(V3(cx1, 14.5, cz1), null, V3(vertical ? 15 : 20, 6.5, vertical ? 20 : 15)), new THREE.Color(col).multiplyScalar(0.85)]);
+    darks.push([GEO.box, partMatrix(V3(cx1, 14.8, cz1), null, V3(vertical ? 15.4 : 18, 5, vertical ? 18 : 15.4)), 0x1e2a36]);
+    for (const [ox,oz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+      const wx = cx1 + ox*(cw/2 - (vertical?0:7)), wz = cz1 + oz*(cd/2 - (vertical?7:0));
+      darks.push([GEO.cyl, partMatrix(V3(wx, 4, wz), new THREE.Quaternion().setFromAxisAngle(vertical ? V3(0,0,1) : V3(1,0,0), Math.PI/2), V3(4, 3, 4)), 0x111111]);
+    }
+    buildings.push({x:cx1-cw/2, y:cz1-cd/2, w:cw, h:cd, ht:18, car:true});
+    n++;
+  }
+  if (bodies.length){
+    const bm = new THREE.Mesh(mergeGeos(bodies), carMat); bm.userData.ownGeo = true; bm.castShadow = true; groups.build.add(bm);
+    const dm = new THREE.Mesh(mergeGeos(darks), carMat); dm.userData.ownGeo = true; groups.build.add(dm);
+  }
+
+  // hideout entrances in town
+  doors = [];
+  for (const area of ['metro','garage']){
+    let p;
+    for (let k=0;k<60;k++){ p = freeSpot(56, {x:WW/2,y:WH/2}, 330); if (doors.every(d => Math.hypot(d.outX-p.x, d.outY-p.y) > 520)) break; }
+    const d = {area, name:AREAS[area].name, outX:p.x, outY:p.y, inX:AREAS[area].exit.x, inY:AREAS[area].exit.y};
+    doors.push(d);
+    const grp = new THREE.Group(); grp.position.set(p.x, 0, p.y);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(12, 18, 28), new THREE.MeshBasicMaterial({color:0x3ee0ff, transparent:true, opacity:0.7, side:THREE.DoubleSide}));
+    pad.rotation.x = -Math.PI/2; pad.position.y = 0.8; grp.add(pad); d.pad = pad;
+    if (area === 'metro'){
+      const hole = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0x050505})); hole.scale.set(40, 0.6, 30); hole.position.set(0, 0.4, -6); grp.add(hole);
+      const rm = new THREE.MeshLambertMaterial({color:0xc8ccd2});
+      for (const [x,z,w,dd] of [[-21,-6,2,30],[21,-6,2,30],[0,-21,44,2]]){ const r = new THREE.Mesh(GEO.box, rm); r.scale.set(w, 12, dd); r.position.set(x, 6, z); grp.add(r); }
+      const pole = new THREE.Mesh(GEO.cyl, rm); pole.scale.set(1.5, 40, 1.5); pole.position.set(-26, 20, -20); grp.add(pole);
+      const sign = makeLabel('M', '#1d4ed8', 1); sign.position.set(-26, 46, -20); sign.scale.set(16, 16, 1); grp.add(sign);
+    } else {
+      const shedMat = FACADE_MATS[4];
+      const shed = new THREE.Mesh(buildingGeo(60, 34, 30), [shedMat,shedMat,roofMat,roofMat,shedMat,shedMat]); shed.userData.ownGeo = true; shed.position.set(0, 17, -31); shed.castShadow = true; grp.add(shed);
+      const door = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x5a5f66})); door.scale.set(40, 26, 1); door.position.set(0, 13, -15.6); grp.add(door);
+      const winMat = new THREE.MeshLambertMaterial({color:0x223, transparent:true, opacity:1});
+      buildings.push({x:p.x-30, y:p.y-46, w:60, h:30, ht:34, mats:[shedMat], winMat});
+    }
+    const lab = makeLabel(d.name, area==='metro' ? '#1d4ed8' : '#9a6a12'); lab.position.set(0, 62, 0); grp.add(lab);
+    groups.build.add(grp);
+  }
+  // shop fronts: little buildings with an awning, a sign and a small door
+  for (const sh of SHOPS){
+    let p = null;
+    for (let k=0;k<80;k++){ const c = freeSpot(56, {x:WW/2,y:WH/2}, 180); if (doors.every(d => Math.hypot(d.outX-c.x, d.outY-c.y) > 260)){ p = c; break; } p = c; }
+    const d = {area:sh.key, name:sh.name, shop:true, outX:p.x, outY:p.y, inX:AREAS[sh.key].exit.x, inY:AREAS[sh.key].exit.y};
+    doors.push(d);
+    const grp = new THREE.Group(); grp.position.set(p.x, 0, p.y);
+    const signCol = new THREE.Color(sh.sign);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(10, 15, 28), new THREE.MeshBasicMaterial({color:0xffd447, transparent:true, opacity:0.7, side:THREE.DoubleSide}));
+    pad.rotation.x = -Math.PI/2; pad.position.y = 0.8; grp.add(pad); d.pad = pad;
+    const fm = FACADE_MATS[2];
+    const shop = new THREE.Mesh(buildingGeo(56, 30, 30), [fm,fm,roofMat,roofMat,fm,fm]); shop.userData.ownGeo = true; shop.position.set(0, 15, -31); shop.castShadow = true; grp.add(shop);
+    const glass = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x9fc4d8, emissive:0x223344})); glass.scale.set(14, 12, 1); glass.position.set(-17, 11, -15.6); grp.add(glass);
+    const glass2 = glass.clone(); glass2.position.x = 17; grp.add(glass2);
+    const door = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x3a2a1e})); door.scale.set(11, 17, 1); door.position.set(0, 8.5, -15.5); grp.add(door);
+    const awn = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:signCol})); awn.scale.set(58, 2, 10); awn.position.set(0, 21, -12); awn.rotation.x = 0.35; grp.add(awn);
+    const lab = makeLabel(sh.name, sh.sign); lab.position.set(0, 40, -16); lab.scale.set(46, 11.5, 1); grp.add(lab);
+    buildings.push({x:p.x-28, y:p.y-46, w:56, h:30, ht:30});
+    groups.build.add(grp);
+  }
+  paintGround();
+}
+function makeLabel(text, bg, big){
+  const c = document.createElement('canvas'); c.width = big ? 128 : 256; c.height = big ? 128 : 64;
+  const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#fff'; x.font = big ? 'bold 96px system-ui,sans-serif' : 'bold 40px system-ui,sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width/2, c.height/2 + 2);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthWrite:false}));
+  sp.scale.set(big ? 16 : 56, big ? 16 : 14, 1);
+  return sp;
+}
+function obsOf(area){ return area && area !== 'city' ? AREAS[area].obs : buildings; }
+function blocked(x,y,r,area){
+  const A = AREAS[area||'city'];
+  if (x<A.x0+r||y<A.y0+r||x>A.x1-r||y>A.y1-r) return true;
+  for (const b of obsOf(area)) if (x > b.x-r && x < b.x+b.w+r && y > b.y-r && y < b.y+b.h+r) return true;
+  return false;
+}
+function freeSpot(r, avoid, minD){
+  for (let i=0;i<200;i++){ const x=rnd(r,WW-r), y=rnd(r,WH-r);
+    if (!blocked(x,y,r+4) && (!avoid || Math.hypot(x-avoid.x,y-avoid.y) > minD)) return {x,y}; }
+  return {x:WW/2+60,y:WH/2+60};
+}
+function collide(e){
+  const A = AREAS[areaOf(e)];
+  e.x = Math.max(A.x0+e.r, Math.min(A.x1-e.r, e.x)); e.y = Math.max(A.y0+e.r, Math.min(A.y1-e.r, e.y));
+  for (const b of obsOf(areaOf(e))){
+    const nx = Math.max(b.x, Math.min(e.x, b.x+b.w)), ny = Math.max(b.y, Math.min(e.y, b.y+b.h));
+    const dx = e.x-nx, dy = e.y-ny, d = Math.hypot(dx,dy);
+    if (d < e.r){
+      if (d === 0){ e.x = b.x-e.r; continue; }
+      e.x = nx + dx/d*e.r; e.y = ny + dy/d*e.r; e.bumped = true;
+    }
+  }
+}
+
+function makeMutant(x,y,phase,child,area){
+  const P = PHASES[Math.max(1,phase)];
+  const m = {x,y,area:area||'city',phase:Math.max(1,phase),child:!!child,chompT:0,chompCd:0,jawA:0,lunge:0,lungeCd:0,lungeA:0,holding:false,wa:Math.random()*6.28,spitCd:rnd(1,3),trailCd:3,hit:0,seed:Math.random()*10};
+  applyPhase(m, P, child); m.hp = m.maxHp; return m;
+}
+function applyPhase(m, P, child){ m.maxHp = child ? 22 : P.hp; m.r = child ? 8 : P.r; m.speed = P.speed * (child?1.15:1); }
+function evolveAll(){ for (const m of mutants){ const ratio = m.hp/m.maxHp; m.phase = G.phase; applyPhase(m, PHASES[G.phase], m.child); m.hp = m.maxHp*ratio; } }
+const pick = n => Math.floor(Math.random()*n);
+function makeAlly(x,y,area){ return {x,y,r:8,hp:120,area:area||'city',cd:rnd(0,1),shirt:ALLY_SHIRTS[pick(3)],hair:pick(5),skin:pick(3),pants:pick(4),seed:Math.random()*10,wa:0,walk:0}; }
+function makeCiv(p){ return {x:p.x,y:p.y,r:8,wa:Math.random()*6.28,t:0,shirt:SHIRTS[pick(SHIRTS.length)],hair:pick(5),skin:pick(3),pants:pick(4),seed:Math.random()*10}; }
+
+function newGame(){
+  makeCity();
+  player = {x:WW/2+60, y:WH/2+60, area:'city', r:11, hp:100, food:100, inf:0, ammo:0, hasGun:false, shootCd:0, heading:-Math.PI/2, pitch:0, fx:0, fy:-1, ax:0, ay:-1, kills:0, burned:0, walk:0};
+  civs = []; mutants = []; goo = []; items = []; bullets = []; spits = []; allies = [];
+  allies.push(makeAlly(player.x-30, player.y+25), makeAlly(player.x+30, player.y+25));
+  // hideouts start with a few supplies
+  items.push({x:3300,y:60,r:9,type:'food',seed:1,area:'metro'},{x:3620,y:60,r:9,type:'med',seed:2,area:'metro'},
+             {x:3370,y:960,r:9,type:'food',seed:3,area:'garage'},{x:3260,y:1110,r:9,type:'ammo',seed:4,area:'garage'},{x:3290,y:1110,r:9,type:'ammo',seed:5,area:'garage'});
+  for (let i=0;i<40;i++) civs.push(makeCiv(freeSpot(8)));
+  for (let i=0;i<20;i++) spawnItem();
+  G = {day:1, phase:0, t:0, dayLen:45, running:false, itemT:0, over:false, paused:false, gun:null, stranded:null, doorLatch:false, breachT:30, teamMode:'follow'};
+  restockShops();
+  updateFireBtn(); setTeam('follow');
+}
+function spawnItem(){
+  const p = freeSpot(8), r = Math.random();
+  items.push({x:p.x,y:p.y,r:9,type: r < 0.45 ? 'food' : r < 0.8 ? 'ammo' : 'med', seed:Math.random()*6});
+}
+function addGoo(x,y,r){ if (!blocked(x,y,2)) goo.push({x,y,r,seed:Math.random()*100,birth:rnd(10,25)}); }
+
+// ================= DAY FLOW / UI =================
+const overlay = document.getElementById('overlay'), card = document.getElementById('card');
+const pauseBtn = document.getElementById('pauseBtn');
+function phaseGrid(){
+  let h = '<div class="phases">';
+  for (let i=1;i<=10;i++) h += `<span class="${i<G.phase?'done':i===G.phase?'cur':''}">${i}. ${PHASES[i].name}</span>`;
+  return h + '</div>';
+}
+function showCard(html, btn, cb){
+  card.innerHTML = html + `<button id="go">${btn}</button>`;
+  overlay.style.display = 'flex'; G.running = false; setBurn(false);
+  const go = document.getElementById('go');
+  let done = false;
+  const fire = e => { if (e) e.preventDefault(); if (done) return; done = true; overlay.style.display='none'; cb(); };
+  go.addEventListener('click', fire);
+  go.addEventListener('touchend', fire, {passive:false});
+}
+function showControls(on){
+  document.getElementById('hud').style.display = on ? 'flex' : 'none';
+  document.getElementById('mini').style.display = on ? 'block' : 'none';
+  pauseBtn.style.display = on ? 'block' : 'none';
+  teamEl.classList.toggle('show', on);
+  document.getElementById('lookHint').style.display = (on && isTouch && !lookedOnce) ? 'block' : 'none';
+  document.getElementById('crosshair').style.display = (on && pov) ? 'block' : 'none';
+  touchEl.classList.toggle('show', on && isTouch);
+  placeJoy();
+}
+function startScreen(){
+  newGame();
+  showControls(false);
+  showCard(`<h1>RED SPREAD</h1><h2>A parasite apocalypse in ${LAST_DAY} days</h2>
+    <p>Day 1 is a normal day in town. Then something red appears on the ground… and it grows.</p>
+    <p>Anyone who touches it <b>mutates</b>. Every day the mutants evolve to the next of <b>10 phases</b>.</p>
+    <p>You're just a normal person like everyone else — no weapon — but <b>2 survivors</b> are with you and they shoot mutants. Give them orders: <b>Follow</b>, <b>Ring</b> (circle around you), <b>Stay</b> or <b>Attack</b>. Hide in the <b>🚇 Metro</b> or the <b>🔧 Garage</b> (walk onto the blue circle), or slip into a small <b>🛒 shop</b> (yellow circle) — their doors are too small for the infected, and the shelves restock every morning. Survive until the end of Day ${LAST_DAY}. Grab 🟧 food, 🟨 ammo and ⬜ medkits. A <b>gun</b> is hidden somewhere once the outbreak starts. Bullets kill mutants but <b>can't hurt the red goo</b> — just stay away from it. Don't let your infection reach 100%. Once they grow mouths, don't let them get close — they bend down and <b>swallow you</b>. Inside, shoot or punch your way out — or it pulls you down its neck, past its heart, into its stomach…</p>
+    <p class="small">${isTouch ? 'Left side: joystick to walk · Right side: drag to look around · Team buttons at the bottom · 🔫 SHOOT appears once you have the gun' : 'WASD to walk · drag or scroll to look · 1-4 team orders · SPACE to shoot · P to pause'}</p>`,
+    'Start Day 1', beginDay);
+}
+function beginDay(){
+  G.running = true; G.paused = false; G.t = 0; last = performance.now();
+  showControls(true);
+  flash(G.day===1 ? 'Day 1 — just a normal day' : `Day ${G.day} — ${PHASES[G.phase].name}`);
+}
+function endDay(){
+  if (G.day >= LAST_DAY) return finish(true);
+  G.day++; G.phase = Math.min(10, G.day-1); G.dayLen = 50;
+  if (G.day === 2){ const p = freeSpot(10, player, 450); addGoo(p.x, p.y, 4); const gp = freeSpot(14, player, 380); G.gun = {x:gp.x, y:gp.y}; }
+  else {
+    evolveAll();
+    const extra = Math.min(3, Math.floor((G.day-1)/3));
+    for (let i=0;i<extra;i++){ const p = freeSpot(10, player, 400); addGoo(p.x,p.y,10); }
+  }
+  for (let i=0;i<Math.max(0, 8 - Math.floor(G.day/2)); i++) civs.push(makeCiv(freeSpot(8, player, 200)));
+  for (let i=0;i<5;i++) spawnItem();
+  restockShops();
+  G.breachT = rnd(20, 35);
+  if (G.day >= 2 && G.day % 2 === 0 && allies.length < MAX_ALLIES && !G.stranded){ const sp = freeSpot(12, player, 300); G.stranded = {x:sp.x, y:sp.y}; }
+  const P = PHASES[G.phase];
+  const intro = G.day === 2
+    ? `<p>A small red spot has appeared somewhere in town. It's growing. People are curious… and they're touching it.</p><p>📦 Somewhere in town there's a <b>gun crate</b>. Look for the yellow light beam (it blinks on the map).</p>`
+    : `<p>${P.desc}</p>${G.phase >= 4 ? '<p class="small">⚠️ From now on, mutants can sometimes break into hideouts.</p>' : ''}`;
+  const strandedNote = G.stranded ? '<p>🆘 A survivor is stuck somewhere in town — follow the <b>green beam</b> to recruit them.</p>' : '';
+  showControls(false);
+  showCard(`<h1>DAY ${G.day}</h1><h2>Mutation phase ${G.phase}: ${P.name}</h2>${intro}
+    ${strandedNote}<p class="small">Mutants: ${mutants.length} · Humans left: ${civs.length} · Your team: ${allies.length}</p>${phaseGrid()}`,
+    `Survive Day ${G.day}`, beginDay);
+}
+function finish(win, why){
+  G.over = true; G.running = false;
+  showControls(false);
+  const html = win
+    ? `<h1>YOU SURVIVED</h1><h2>All ${LAST_DAY} days. Even the Apex couldn't catch you.</h2>`
+    : `<h1>${why==='mutated'?'YOU MUTATED':why==='digested'?'DIGESTED':'YOU DIED'}</h1><h2>${why==='mutated'?'The parasite took over on':why==='digested'?'Swallowed, slid all the way down and digested on':'You fell on'} Day ${G.day}${G.phase?` (phase ${G.phase}: ${PHASES[G.phase].name})`:''}</h2>`;
+  showCard(html + `<p>Mutants killed: <b>${player.kills}</b> · Teammates alive: <b>${allies.length}</b><br>Humans still alive: <b>${civs.length}</b></p>${G.phase?phaseGrid():''}`,
+    'Play again', startScreen);
+}
+function togglePause(){
+  if (!G.running && !G.paused) return;
+  if (!G.paused){ G.paused = true; G.running = false; showCard('<h1>PAUSED</h1>', 'Resume', () => { G.paused = false; G.running = true; last = performance.now(); setBurn(false); }); }
+}
+pauseBtn.addEventListener('click', togglePause);
+const TEAM_NAMES = {follow:'👣 Team: follow me', ring:'⭕ Team: ring around me!', stay:'✋ Team: hold this position', attack:'⚔️ Team: attack!'};
+const teamEl = document.getElementById('team');
+function setTeam(mode){
+  if (!G) return;
+  G.teamMode = mode;
+  for (const a of (allies||[])){ a.hx = a.x; a.hy = a.y; a.harea = a.area; }
+  teamEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  if (G.running) flash(TEAM_NAMES[mode]);
+}
+teamEl.querySelectorAll('button').forEach(b => {
+  const go = e => { e.preventDefault(); e.stopPropagation(); setTeam(b.dataset.m); };
+  b.addEventListener('touchend', go, {passive:false}); b.addEventListener('click', go);
+  b.addEventListener('touchstart', e => e.stopPropagation(), {passive:true});
+});
+addEventListener('keydown', e => { const m = {'1':'follow','2':'ring','3':'stay','4':'attack'}[e.key]; if (m && G && G.running) setTeam(m); });
+function updateFireBtn(){ const sw = player && player.swallowed;
+  burnBtn.style.display = (player && (player.hasGun || sw)) ? 'block' : 'none';
+  burnBtn.innerHTML = (sw && !(player.hasGun && player.ammo > 0)) ? '👊<br>PUNCH' : '🔫<br>SHOOT'; }
+addEventListener('keydown', e => { if (e.key.toLowerCase()==='p') togglePause(); });
+function useDoor(d){
+  const goingIn = player.area === 'city';
+  player.area = goingIn ? d.area : 'city';
+  player.x = goingIn ? d.inX : d.outX; player.y = goingIn ? d.inY : d.outY;
+  G.doorLatch = true; bullets = []; spits = []; camInit = false;
+  allies.forEach((a,i) => { if (G.teamMode === 'stay') return; a.area = player.area; a.x = player.x + rnd(-14,14); a.y = player.y + (goingIn ? 25 : 25) + rnd(-6,6); collide(a); });
+  if (goingIn) G.breachT = Math.max(G.breachT, rnd(18, 30));
+  flash(goingIn ? (d.shop ? `🛒 ${d.name} — the door is too small for them. Safe!` : `🛡️ Hiding in the ${d.name}`) : 'Back out in the city…');
+}
+// the trip inside: pulled in -> mouth -> long slide down the neck -> heart -> slide -> stomach (acid)
+const SW_STAGES = [['pull',0.6],['mouth',10],['slide1',4.5],['heart',8],['slide2',3],['stomach',10]];
+const SW_END = SW_STAGES.reduce((a, s) => a + s[1], 0);
+function swallowStage(t){ let a = 0; for (const [n, d] of SW_STAGES){ if (t < a + d) return {name:n, u:(t - a)/d}; a += d; } return {name:'end', u:1}; }
+const SW_INFO = {
+  pull:   {mult:1,   inf:0,   msg:''},
+  mouth:  {mult:1,   inf:1,   msg:'GET OUT! It\'s pulling you deeper…'},
+  slide1: {mult:1,   inf:0.5, msg:'😵 SLIDING DOWN THE NECK…'},
+  heart:  {mult:2.5, inf:1.5, msg:'❤️ THE HEART! Hit it — extra damage!'},
+  slide2: {mult:1,   inf:0.5, msg:'😵 GOING DEEPER…'},
+  stomach:{mult:1.5, inf:3.5, msg:'🤢 STOMACH ACID RISING — GET OUT!'}
+};
+function swallowPlayer(m){
+  player.swallowed = {m, t:0}; m.holding = true; m.lunge = 0;
+  setBurn(false); updateFireBtn();
+  flash(player.hasGun ? '😱 SWALLOWED! Shoot your way out!' : '😱 SWALLOWED! Punch your way out!');
+}
+function releasePlayer(m){
+  player.swallowed = null; if (m) m.holding = false;
+  const a = m ? m.wa : 0;
+  player.x = (m ? m.x : player.x) + Math.cos(a)*((m ? m.r : 10) + 20); player.y = (m ? m.y : player.y) + Math.sin(a)*((m ? m.r : 10) + 20);
+  collide(player); player.inf = Math.min(99, player.inf + 10);
+  updateFireBtn(); flash('💥 You burst out!');
+}
+let chompTimer;
+function chompFX(){ const c = document.getElementById('chomp'); c.style.display = 'block'; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+  clearTimeout(chompTimer); chompTimer = setTimeout(() => { c.style.display = 'none'; c.classList.remove('go'); }, 720); flash('💀 CHOMPED!'); }
+let msgT;
+function flash(t){ const m = document.getElementById('msg'); m.textContent = t; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(()=>m.style.opacity=0, 2200); }
+
+// ================= UPDATE (game logic, 2D on the ground plane) =================
+function nearest(list, from, maxD, filter){
+  let best=null, bd=maxD;
+  for (const o of list){ if (filter && !filter(o)) continue; const d = dist(o,from); if (d < bd){ bd=d; best=o; } }
+  return best;
+}
+
+function update(dt){
+  const P = PHASES[G.phase] || {};
+  const night = G.t/G.dayLen > 0.7;
+  G.t += dt;
+  if (G.t >= G.dayLen){ endDay(); return; }
+
+  // swallowed: you're stuck inside — fight your way out before it squishes you
+  if (player.swallowed){
+    const sw = player.swallowed, m = sw.m;
+    sw.t += dt; player.x = m.x; player.y = m.y; player.area = m.area; player.moving = false; player.firing = false;
+    player.shootCd = Math.max(0, player.shootCd - dt); player.flashT = Math.max(0, (player.flashT||0) - dt);
+    const st = swallowStage(sw.t), info = SW_INFO[st.name] || SW_INFO.stomach;
+    if (st.name !== sw.stage){ sw.stage = st.name;
+      if (st.name === 'heart'){ player.heading = Math.PI/2; player.pitch = -0.05; }
+      if (st.name === 'stomach'){ player.pitch = -0.45; }
+      if (st.name === 'mouth'){ player.pitch = 0; } }
+    if ((keys[' '] || burnHeld) && player.shootCd <= 0 && st.name !== 'pull'){
+      if (player.hasGun && player.ammo > 0){ player.ammo--; m.hp -= 22*info.mult; player.shootCd = 0.2; player.flashT = 0.06; }
+      else { m.hp -= 7*info.mult; player.shootCd = 0.25; }
+      m.hit = 0.12;
+    }
+    player.inf += info.inf*dt;
+    if (st.name === 'stomach') player.hp -= 2*dt;
+    if (m.hp <= 0 || !mutants.includes(m)) releasePlayer(m);
+    else if (st.name === 'end'){ player.swallowed = null; return finish(false, 'digested'); }
+  }
+  if (!player.swallowed){
+  // player movement
+  let jx = 0, jy = 0;
+  if (joy.active){ const dx = joy.x-joy.ox, dy = joy.y-joy.oy, d = Math.hypot(dx,dy); if (d>8){ const k = Math.min(1,d/55); jx = dx/d*k; jy = dy/d*k; } }
+  const pspeed = 135 * (player.food > 0 ? 1 : 0.7);
+  let fwd = Math.abs(jy) > 0.12 ? -jy : 0, strafe = Math.abs(jx) > 0.12 ? jx : 0;
+  if (keys['w']) fwd = 1; if (keys['s']) fwd = -1;
+  if (keys['a']) strafe = -1; if (keys['d']) strafe = 1;
+  if (keys['arrowleft']) player.heading -= 2.4*dt; if (keys['arrowright']) player.heading += 2.4*dt;
+  if (keys['arrowup']) fwd = 1; if (keys['arrowdown']) fwd = -1;
+  const h = player.heading;
+  let mvx = Math.cos(h)*fwd + Math.cos(h+Math.PI/2)*strafe, mvy = Math.sin(h)*fwd + Math.sin(h+Math.PI/2)*strafe;
+  const ml = Math.hypot(mvx,mvy); if (ml > 1){ mvx/=ml; mvy/=ml; }
+  player.x += mvx*pspeed*dt; player.y += mvy*pspeed*dt; collide(player);
+  const mlen = Math.hypot(mvx,mvy);
+  player.moving = mlen > 0.1;
+  if (player.moving){ player.walk += dt*mlen*12; if (!pov) player.heading = Math.atan2(mvy, mvx); }
+  player.fx = Math.cos(player.heading); player.fy = Math.sin(player.heading);
+
+  // auto-aim: in 3rd person nearest target; in POV only targets roughly in front
+  let ax = player.fx, ay = player.fy;
+  const visible = m => !(PHASES[m.phase].stealth && dist(m,player) > 95);
+  const inFront = o => { const d = dist(o,player)||1; return ((o.x-player.x)*player.fx + (o.y-player.y)*player.fy)/d > 0.97; }; // small aim-assist near the crosshair
+  const tgt = nearest(mutants, player, pov ? 340 : 230, m => visible(m) && (!pov || inFront(m)));
+  const aimAt = tgt;
+  if (aimAt){ const d = dist(aimAt,player)||1; ax = (aimAt.x-player.x)/d; ay = (aimAt.y-player.y)/d; }
+  player.ax = ax; player.ay = ay;
+
+  // find the gun
+  if (G.gun && dist(G.gun, player) < 24){ G.gun = null; player.hasGun = true; player.ammo += 60; flash('🔫 You found a GUN! (+60 ammo)'); updateFireBtn(); }
+
+  // hideout doors: step on a blue circle to go in / out
+  const onPad = d => player.area === 'city' ? Math.hypot(player.x-d.outX, player.y-d.outY) < 18 : (player.area === d.area && Math.hypot(player.x-d.inX, player.y-d.inY) < 18);
+  if (G.doorLatch){ if (!doors.some(onPad)) G.doorLatch = false; }
+  else for (const d of doors) if (onPad(d)){ useDoor(d); break; }
+  // recruit a stranded survivor
+  if (G.stranded && player.area === 'city' && dist(G.stranded, player) < 24 && allies.length < MAX_ALLIES){
+    allies.push(makeAlly(G.stranded.x, G.stranded.y)); G.stranded = null; flash('🤝 A survivor joined your team!');
+  }
+  // mutants sometimes break into hideouts in later phases
+  if (player.area !== 'city' && !AREAS[player.area].shop && G.phase >= 4 && mutants.filter(m => m.area === player.area).length < 4){
+    G.breachT -= dt;
+    if (G.breachT <= 0){ G.breachT = rnd(45, 65) - G.phase; const A = AREAS[player.area];
+      mutants.push(makeMutant(A.exit.x, A.exit.y + (player.area==='garage' ? -10 : 20), G.phase, false, player.area)); flash('⚠️ Something broke in!'); }
+  }
+
+  // shooting
+  player.firing = false; player.shootCd = Math.max(0, player.shootCd - dt); player.flashT = Math.max(0, (player.flashT||0) - dt);
+  const trigger = keys[' '] || burnHeld;
+  if (player.hasGun && trigger && player.ammo > 0 && player.shootCd <= 0){
+    player.shootCd = 0.17; player.ammo--; player.firing = true; player.flashT = 0.06;
+    const a = Math.atan2(ay,ax) + rnd(-0.035,0.035);
+    bullets.push({x:player.x+ax*14, y:player.y+ay*14, vx:Math.cos(a)*640, vy:Math.sin(a)*640, a, life:0.7, area:player.area});
+  }
+  if (player.hasGun && trigger && player.ammo <= 0 && !player.emptyWarned){ flash('Out of ammo! Find 🟨 ammo boxes'); player.emptyWarned = true; }
+  if (player.ammo > 0) player.emptyWarned = false;
+  for (const b of bullets){
+    b.life -= dt;
+    for (let st=0; st<3 && b.life>0; st++){
+      b.x += b.vx*dt/3; b.y += b.vy*dt/3;
+      if (blocked(b.x,b.y,0,b.area)){ b.life = 0; break; }
+      // bullets fly straight over the red goo — they only hurt mutants
+      for (const m of mutants) if (Math.hypot(m.x-b.x,m.y-b.y) < m.r+3){ m.hp -= b.dmg || 20; m.hit = 0.12; b.life = 0; break; }
+    }
+  }
+  bullets = bullets.filter(b => b.life > 0);
+
+  } // end of normal (not swallowed) player control
+
+  // survival stats
+  player.food = Math.max(0, player.food - 0.65*dt);
+  if (player.food <= 0) player.hp -= 3*dt; else if (player.food > 30) player.hp = Math.min(100, player.hp + 3*dt);
+  player.inf = Math.max(0, player.inf - 1*dt);
+
+  // items
+  G.itemT += dt; if (G.itemT > 2.5 && items.length < 32){ G.itemT = 0; spawnItem(); }
+  items = items.filter(it => {
+    if (dist(it,player) < it.r + player.r){
+      if (it.type==='food'){ player.food = Math.min(100, player.food+50); flash('+ Food'); }
+      if (it.type==='ammo'){ player.ammo = Math.min(250, player.ammo+25); flash(player.hasGun ? '+25 Ammo' : '+25 Ammo (find the gun to use it)'); }
+      if (it.type==='med'){ player.inf = Math.max(0, player.inf-60); player.hp = Math.min(100, player.hp+40); flash('+ Medkit'); }
+      return false; }
+    return true;
+  });
+
+  // goo growth & spread
+  if (G.phase >= 1){
+    const cap = 14 + G.phase*6, grow = 1.0 + G.phase*0.32;
+    const born = [];
+    for (const g of goo){
+      g.r = Math.min(58, g.r + (g.r < 4 ? 0.5 : grow)*dt);
+      if (g.r > 32 && goo.length + born.length < cap && Math.random() < 0.11*dt){
+        const a = Math.random()*6.28, d = g.r + rnd(10,30), x = g.x+Math.cos(a)*d, y = g.y+Math.sin(a)*d;
+        if (!blocked(x,y,4)) born.push({x,y,r:5,seed:Math.random()*100,birth:rnd(10,25)});
+      }
+      if (G.phase >= 3 && g.r > 38 && mutants.length < MAX_MUT){ g.birth -= dt; if (g.birth <= 0){ g.birth = rnd(24, 36) - G.phase; mutants.push(makeMutant(g.x, g.y, G.phase)); } }
+    }
+    goo = goo.filter(g => g.r > 2).concat(born);
+  }
+  for (const g of goo){ if (!player.swallowed && player.area === 'city' && dist(g,player) < g.r + player.r - 3){ player.inf += 9*dt; player.hp -= 3*dt; } }
+  const newM = [];
+  civs = civs.filter(c => { for (const g of goo) if (dist(g,c) < g.r + c.r - 2){ (mutants.length + newM.length < MAX_MUT + 15 ? newM.push(makeMutant(c.x,c.y,G.phase)) : 0); return false; } return true; });
+
+  // civilians
+  for (const c of civs){
+    const threat = nearest(mutants, c, 130);
+    let sp = 38;
+    if (threat){ c.wa = Math.atan2(c.y-threat.y, c.x-threat.x) + rnd(-0.3,0.3); sp = 72; }
+    else if (G.phase >= 1){
+      const g = nearest(goo, c, 200); c.t -= dt;
+      if (g && c.t <= 0){ c.wa = Math.atan2(g.y-c.y, g.x-c.x) + rnd(-0.6,0.6); c.t = rnd(1,3); }
+      else if (c.t <= 0){ c.wa += rnd(-1,1); c.t = rnd(1,3); }
+    } else { c.t -= dt; if (c.t <= 0){ c.wa += rnd(-1.2,1.2); c.t = rnd(1,3); } }
+    c.x += Math.cos(c.wa)*sp*dt; c.y += Math.sin(c.wa)*sp*dt; c.bumped = false; collide(c);
+    if (c.bumped) c.wa += Math.PI*rnd(0.5,1.5);
+    c.sp = sp;
+  }
+
+  // allies: obey team orders, shoot nearby mutants
+  const nAl = allies.length, mode = G.teamMode;
+  allies.forEach((a, i) => {
+    a.cd -= dt; a.flashT = Math.max(0, (a.flashT||0) - dt); a.hit = Math.max(0, (a.hit||0) - dt);
+    if (mode !== 'stay' && (a.area !== player.area || dist(a,player) > 420)){
+      a.area = player.area; a.x = player.x - player.fx*22 + rnd(-8,8); a.y = player.y - player.fy*22 + rnd(-8,8); collide(a);
+    }
+    if (a.hx === undefined){ a.hx = a.x; a.hy = a.y; }
+    let tx, ty, faceOut = null;
+    const sees = m => m.area === a.area && !(PHASES[m.phase].stealth && dist(m,a) > 95);
+    if (mode === 'ring'){
+      const ang = player.heading + i/Math.max(1,nAl)*Math.PI*2 + Math.PI/Math.max(1,nAl);
+      tx = player.x + Math.cos(ang)*50; ty = player.y + Math.sin(ang)*50; faceOut = ang;
+    } else if (mode === 'stay'){
+      tx = a.hx; ty = a.hy;
+    } else {
+      const ang = player.heading + Math.PI + (i - (nAl-1)/2)*0.75;
+      tx = player.x + Math.cos(ang)*42; ty = player.y + Math.sin(ang)*42;
+      if (mode === 'attack'){
+        const prey = nearest(mutants, a, 380, m => sees(m) && dist(m,player) < 380);
+        if (prey){ const d = dist(prey,a)||1; tx = prey.x + (a.x-prey.x)/d*75; ty = prey.y + (a.y-prey.y)/d*75; }
+      }
+    }
+    let dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx,dy);
+    a.moving = false;
+    if (d > 7){ const sp = Math.min(165, 55 + d*1.8); a.x += dx/d*sp*dt; a.y += dy/d*sp*dt; a.moving = true; a.wa = Math.atan2(dy,dx); a.walk += dt*12; }
+    else if (faceOut !== null) a.wa = faceOut;
+    if (a.area === 'city') for (const g of goo){ const gd = dist(g,a)||1; if (gd < g.r + 12){ a.x += (a.x-g.x)/gd*110*dt; a.y += (a.y-g.y)/gd*110*dt; if (gd < g.r) a.hp -= 8*dt; } }
+    collide(a);
+    const t = nearest(mutants, a, mode === 'attack' ? 270 : 230, sees);
+    if (t){ a.wa = Math.atan2(t.y-a.y, t.x-a.x);
+      if (a.cd <= 0){ a.cd = rnd(0.45, 0.7) * (mode === 'ring' ? 0.85 : 1); const sa = a.wa + rnd(-0.06,0.06);
+        bullets.push({x:a.x+Math.cos(sa)*12, y:a.y+Math.sin(sa)*12, vx:Math.cos(sa)*600, vy:Math.sin(sa)*600, a:sa, life:0.6, area:a.area, dmg:14}); a.flashT = 0.06; } }
+    if (a.hp < 120) a.hp = Math.min(120, a.hp + 3*dt);
+  });
+
+  // mutants
+  const nightBoost = night ? 1.1 : 1;
+  for (const m of mutants){
+    const prey = m.area === 'city' ? nearest(civs, m, 240) : null;
+    const al = nearest(allies, m, 260, a => a.area === m.area);
+    const dp = player.area === m.area ? dist(player,m) : 1e9;
+    let target = null, best = 1e9;
+    if (dp < 300){ target = player; best = dp; }
+    if (al && dist(al,m) < best*0.9){ target = al; best = dist(al,m); }
+    if (prey && dist(prey,m)*1.3 < best) target = prey;
+    if (target) m.wa = Math.atan2(target.y-m.y, target.x-m.x);
+    else m.wa += rnd(-1.5,1.5)*dt;
+    const sp = (m.lunge > 0 || m.holding) ? 0 : m.speed * 0.85 * nightBoost * (target ? 1 : 0.5);
+    m.x += Math.cos(m.wa)*sp*dt; m.y += Math.sin(m.wa)*sp*dt; m.bumped=false; collide(m);
+    if (m.bumped && target){ m.x += Math.cos(m.wa+1.57)*sp*dt; m.y += Math.sin(m.wa+1.57)*sp*dt; collide(m); }
+    m.hit = Math.max(0, m.hit - dt);
+    const MP = PHASES[m.phase];
+    if (MP.spit && !m.child){ m.spitCd -= dt; if (m.spitCd <= 0 && dp < 260 && dp > 50){ m.spitCd = rnd(1.8,3.2) - m.phase*0.08;
+      const a = Math.atan2(player.y-m.y, player.x-m.x); spits.push({x:m.x,y:m.y,vx:Math.cos(a)*190,vy:Math.sin(a)*190,life:2,area:m.area}); } }
+    if (MP.trail && m.area === 'city'){ m.trailCd -= dt; if (m.trailCd <= 0){ m.trailCd = rnd(3,5); if (goo.length < 14+G.phase*6) addGoo(m.x,m.y,6); } }
+    // mouth: phase 2+ (grown ones) snap their long mouth shut on whoever gets too close
+    const biter = m.phase >= 3 && !m.child;
+    const reach = biter ? mutantParts(m.phase, false).reach : 0;
+    m.near = dp < reach + 60;
+    // big ones: lower the neck down to you; if you're still in front of the mouth, it swallows you
+    m.lungeCd = Math.max(0, m.lungeCd - dt);
+    if (biter && !player.swallowed && player.area === m.area){
+      if (m.lunge > 0){
+        m.lunge += dt/1.1; m.wa = Math.atan2(player.y-m.y, player.x-m.x);
+        if (dp > reach + 32){ m.lunge = 0; m.lungeCd = 2; }
+        else if (m.lunge >= 1){ m.lunge = 0; m.lungeCd = 2.5; if (dp < reach + 24) swallowPlayer(m); }
+      } else if (m.lungeCd <= 0 && dp < reach + 26){ m.lunge = 0.001; flash('⚠️ It\'s bending down to grab you — RUN!'); G.warnT = 1.1; }
+    } else if (m.lunge > 0 && player.swallowed) m.lunge = 0; m.chompCd = Math.max(0, m.chompCd - dt);
+    if (m.chompT > 0){ m.chompT -= dt;
+      if (m.chompT <= 0 && m.chompTarget){ const v = m.chompTarget; m.chompTarget = null;
+        if (v === player){ if (player.area === m.area && dist(player,m) < m.r + player.r + 10){ player.hp -= 42 + m.phase*2; player.inf += 16; player.hurt = 0.6; chompFX(); } }
+        else if (v.area === m.area && dist(v,m) < m.r + v.r + 10){ v.hp -= 55; v.hit = 0.4; } } }
+    const startChomp = v => { if (m.chompCd <= 0 && m.chompT <= 0){ m.chompT = 0.24; m.chompCd = 1.9; m.chompTarget = v; } };
+    for (const a of allies) if (a.area === m.area && dist(a,m) < a.r + m.r){ if (biter) startChomp(a); else { a.hp -= (9 + m.phase*2)*dt; a.hit = 0.2; } }
+    if (!player.swallowed && dp < m.r + player.r){ if (biter) {} else { player.hp -= (6 + m.phase*1.4)*dt; player.inf += (4.5 + m.phase*0.9)*dt; player.hurt = 0.2; } }
+    civs = civs.filter(c => { if (dist(c,m) < c.r + m.r){ (mutants.length + newM.length < MAX_MUT + 15 ? newM.push(makeMutant(c.x,c.y,G.phase)) : 0); return false; } return true; });
+  }
+  const survivors = [];
+  for (const m of mutants){
+    if (m.hp > 0){ survivors.push(m); continue; }
+    player.kills++;
+    if (PHASES[m.phase].split && !m.child && survivors.length < MAX_MUT) for (let i=0;i<2;i++) survivors.push(makeMutant(m.x+rnd(-10,10), m.y+rnd(-10,10), m.phase, true, m.area));
+  }
+  allies = allies.filter(a => { if (a.hp > 0) return true;
+    newM.push(makeMutant(a.x, a.y, Math.max(1, G.phase), false, a.area)); flash('😱 A teammate mutated!'); return false; });
+  mutants = survivors.concat(newM);
+
+  for (const s of spits){ s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt; if (blocked(s.x,s.y,0,s.area)) s.life = 0;
+    if (!player.swallowed && Math.hypot(s.x-player.x, s.y-player.y) < player.r+4){ s.life = 0; player.hp -= 5; player.inf += 4; player.hurt = 0.2; } }
+  spits = spits.filter(s => s.life > 0);
+  player.hurt = Math.max(0, (player.hurt||0) - dt);
+
+  player.inf = Math.min(100, player.inf);
+  if (player.inf >= 100) return finish(false, 'mutated');
+  if (player.hp <= 0) return finish(false, 'died');
+}
+
+// ================= 3D MESHES =================
+function sync(list, group, make, upd, keyOf){
+  for (const ch of group.children) ch.userData.seen = false;
+  for (const e of list){
+    const key = keyOf ? keyOf(e) : 0;
+    if (e.mesh && (e.mesh.parent !== group || e.mesh.userData.key !== key)){ if (e.mesh.parent === group){ group.remove(e.mesh); disposeObj(e.mesh); } e.mesh = null; }
+    if (!e.mesh){ e.mesh = make(e); e.mesh.userData.key = key; group.add(e.mesh); }
+    e.mesh.userData.seen = true;
+    upd(e, e.mesh);
+  }
+  for (let i=group.children.length-1;i>=0;i--){ const ch = group.children[i]; if (!ch.userData.seen){ group.remove(ch); disposeObj(ch); } }
+}
+
+function personMesh(shirt, hair, skin, pants){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(personGeo(shirt, hair||0, skin||0), personMat); body.castShadow = true;
+  const legL = new THREE.Mesh(GEO.cyl, PANTS[pants||0]); legL.scale.set(2.3, 9.4, 2.3); legL.position.set(0, 4.7, -2.6);
+  const legR = new THREE.Mesh(GEO.cyl, PANTS[pants||0]); legR.scale.set(2.3, 9.4, 2.3); legR.position.set(0, 4.7, 2.6);
+  g.add(body, legL, legR);
+  g.userData.legs = [legL, legR]; g.userData.body = body;
+  return g;
+}
+function makeCivMesh(c){ return personMesh(c.shirt, c.hair, c.skin, c.pants); }
+function makePlayerMesh(){
+  // you look like any other townsperson
+  const g = personMesh(0x3b82f6, 0, 0, 0);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(13, 15.5, 32), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.35, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.6; g.add(ring);
+  const gun = new THREE.Group();
+  const gm = new THREE.MeshLambertMaterial({color:0x2a2a2a});
+  const barrel = new THREE.Mesh(GEO.box, gm); barrel.scale.set(13, 2.6, 2.6); barrel.position.set(9, 14, 4.5);
+  const grip = new THREE.Mesh(GEO.box, gm); grip.scale.set(3, 5, 2.4); grip.position.set(4, 11, 4.5);
+  gun.add(barrel, grip); gun.visible = false; g.add(gun);
+  g.userData.ring = ring; g.userData.gun = gun;
+  return g;
+}
+const playerMesh = makePlayerMesh(); scene.add(playerMesh);
+// first-person gun (attached to the camera)
+const vmGun = new THREE.Group();
+{ const m1 = new THREE.MeshLambertMaterial({color:0x2b2b2b}), m2 = new THREE.MeshLambertMaterial({color:0x5a3b22});
+  const barrel = new THREE.Mesh(GEO.box, m1); barrel.scale.set(1.6, 1.8, 11); barrel.position.set(0, 0, -5.5);
+  const body = new THREE.Mesh(GEO.box, m1); body.scale.set(2.2, 2.8, 6); body.position.set(0, -0.4, 0);
+  const grip = new THREE.Mesh(GEO.box, m2); grip.scale.set(1.8, 4, 2); grip.position.set(0, -2.8, 1.5); grip.rotation.x = 0.3;
+  vmGun.add(barrel, body, grip); }
+vmGun.position.set(4.5, -4.2, -9); vmGun.visible = false; camera.add(vmGun);
+// ally look: same people, green clothes, a rifle and a green marker
+const allyGunMat = new THREE.MeshLambertMaterial({color:0x222222}); allyGunMat.userData.shared = true;
+const allyMarkMat = new THREE.MeshBasicMaterial({color:0x4ade80}); allyMarkMat.userData.shared = true;
+const octaGeo = new THREE.OctahedronGeometry(1, 0);
+function makeAllyMesh(a){
+  const g = personMesh(a.shirt, a.hair, a.skin, a.pants);
+  const gun = new THREE.Mesh(GEO.box, allyGunMat); gun.scale.set(14, 2.4, 2.4); gun.position.set(10, 13, 7); g.add(gun);
+  const vest = new THREE.Mesh(GEO.cyl, allyGunMat); vest.scale.set(5.9, 6, 4.9); vest.position.y = 16; g.add(vest);
+  const mark = new THREE.Mesh(octaGeo, allyMarkMat); mark.scale.set(3, 4.5, 3); mark.position.y = 34; g.add(mark);
+  g.userData.mark = mark; return g;
+}
+// stranded survivor waiting for help
+const stranded = new THREE.Group();
+{ const p = personMesh(0xe0702a, 3, 1, 2); stranded.add(p); stranded.userData.p = p;
+  const beam = new THREE.Mesh(GEO.cyl, new THREE.MeshBasicMaterial({color:0x4ade80, transparent:true, opacity:0.22, blending:THREE.AdditiveBlending, depthWrite:false}));
+  beam.scale.set(7, 600, 7); beam.position.y = 300; stranded.add(beam); stranded.userData.beam = beam;
+  const lab = makeLabel('HELP!', '#15803d'); lab.position.y = 44; stranded.add(lab);
+  stranded.visible = false; scene.add(stranded); }
+
+// ===== hideout interiors (built once) =====
+const metroLight = new THREE.PointLight(0xdfe8ff, 1.3, 700, 1.2); metroLight.position.set(3380, 140, 200); scene.add(metroLight);
+const garageLight = new THREE.PointLight(0xffe2b0, 1.3, 500, 1.2); garageLight.position.set(3210, 120, 1050); scene.add(garageLight);
+const shopLight = new THREE.PointLight(0xfff4e0, 1.4, 900, 1.0); shopLight.position.set(3570, 120, 1490); scene.add(shopLight);
+for (const sh of SHOPS){
+  const A = AREAS[sh.key], w = A.x1-A.x0, h = A.y1-A.y0, cx0 = A.x0 + w/2, cz0 = A.y0 + h/2;
+  const [fc, fx] = makeCanvas(128,128); fx.fillStyle = sh.floor; fx.fillRect(0,0,128,128);
+  fx.fillStyle = 'rgba(0,0,0,.08)'; for (let i=0;i<4;i++) for (let j=0;j<4;j++) if ((i+j)%2) fx.fillRect(i*32, j*32, 32, 32);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({map: toTex(fc, w/64, h/64)}));
+  floor.rotation.x = -Math.PI/2; floor.position.set(cx0, 0.3, cz0); floor.receiveShadow = true; scene.add(floor);
+  const wm = new THREE.MeshLambertMaterial({color: new THREE.Color(sh.wall)});
+  for (const [x,z,sw,sd] of [[cx0, A.y0-6, w+24, 12],[A.x0-6, cz0, 12, h],[A.x1+6, cz0, 12, h],[cx0, A.y1+6, w+24, 12]]){
+    const m = new THREE.Mesh(GEO.box, wm); m.scale.set(sw, 60, sd); m.position.set(x, 30, z); scene.add(m); }
+  const ceil = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0xdddddd})); ceil.scale.set(w+24, 3, h+24); ceil.position.set(cx0, 61, cz0); scene.add(ceil);
+  const lamp = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0xfffbea})); lamp.scale.set(60, 1, 8); lamp.position.set(cx0, 59.2, cz0); scene.add(lamp);
+  // shelves with colourful products
+  const prods = [];
+  for (const o of A.obs){
+    const m = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:o.col})); m.scale.set(o.w, o.ht, o.h); m.position.set(o.x+o.w/2, o.ht/2, o.y+o.h/2); m.castShadow = true; scene.add(m);
+    if (o.kind === 'shelf') for (let lv=0; lv<3; lv++){ const along = o.w > o.h;
+      for (let k=0;k<(along ? 8 : 5);k++){ const px = along ? o.x + 5 + k*(o.w-10)/7 : o.x + o.w/2, pz = along ? o.y + o.h/2 : o.y + 5 + k*(o.h-10)/4;
+        prods.push([GEO.box, partMatrix(V3(px, 9 + lv*9, pz), null, V3(along ? 5 : o.w*0.7, 6, along ? o.h*0.7 : 5)), sh.shelf[(k+lv) % 3]]); } }
+  }
+  scene.add(new THREE.Mesh(mergeGeos(prods), new THREE.MeshLambertMaterial({vertexColors:true})));
+  const pad = new THREE.Mesh(new THREE.RingGeometry(10, 15, 28), new THREE.MeshBasicMaterial({color:0xffd447, transparent:true, opacity:0.75, side:THREE.DoubleSide}));
+  pad.rotation.x = -Math.PI/2; pad.position.set(A.exit.x, 0.9, A.exit.y); scene.add(pad);
+  const lab = makeLabel('EXIT', '#0e7490'); lab.position.set(A.exit.x, 34, A.exit.y); scene.add(lab);
+  const sign = makeLabel(sh.name, sh.sign); sign.position.set(cx0, 48, A.y0 + 1); sign.scale.set(70, 17, 1); scene.add(sign);
+}
+(function buildInteriors(){
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(1600, 2000), new THREE.MeshBasicMaterial({color:0x0c0d11}));
+  base.rotation.x = -Math.PI/2; base.position.set(3380, 0.15, 600); scene.add(base);
+  for (const key of ['metro','garage']){
+    const A = AREAS[key], w = A.x1-A.x0, h = A.y1-A.y0, cx0 = A.x0 + w/2, cz0 = A.y0 + h/2;
+    // floor: terrazzo tiles for the metro, stained concrete with parking lines for the garage
+    const [fc, fx] = makeCanvas(256,256);
+    if (key === 'metro'){ fx.fillStyle = '#a9aca8'; fx.fillRect(0,0,256,256); speckle(fx,256,256,2500,['#8e918d','#c4c6c2','#6f726e','#b5a99a'],1,2.5);
+      fx.strokeStyle = '#7f827e'; fx.lineWidth = 2; for (let i=0;i<=256;i+=64){ fx.beginPath(); fx.moveTo(i,0); fx.lineTo(i,256); fx.stroke(); fx.beginPath(); fx.moveTo(0,i); fx.lineTo(256,i); fx.stroke(); } }
+    else { fx.fillStyle = '#727069'; fx.fillRect(0,0,256,256); speckle(fx,256,256,2000,['#66645e','#7e7c75','#5a5853'],1,3);
+      for (let i=0;i<5;i++){ const ox = Math.random()*256, oy = Math.random()*256, r = 10+Math.random()*24, g = fx.createRadialGradient(ox,oy,0,ox,oy,r); g.addColorStop(0,'rgba(20,18,15,.55)'); g.addColorStop(1,'rgba(0,0,0,0)'); fx.fillStyle = g; fx.fillRect(ox-r,oy-r,r*2,r*2); }
+      fx.fillStyle = '#e6c200'; fx.fillRect(0,124,256,6); }
+    const tex = toTex(fc, w/128, h/128);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({map: tex}));
+    floor.rotation.x = -Math.PI/2; floor.position.set(cx0, 0.3, cz0); floor.receiveShadow = true; scene.add(floor);
+    // walls: white subway tiles with a blue band (metro) / painted brick (garage)
+    const [wc, wx] = makeCanvas(256,256);
+    if (key === 'metro'){ wx.fillStyle = '#e9ece8'; wx.fillRect(0,0,256,256); wx.strokeStyle = '#b9bcb8'; wx.lineWidth = 1.5;
+      for (let y=0;y<256;y+=16){ wx.beginPath(); wx.moveTo(0,y); wx.lineTo(256,y); wx.stroke(); for (let bx=((y/16)%2)*16; bx<256; bx+=32){ wx.beginPath(); wx.moveTo(bx,y); wx.lineTo(bx,y+16); wx.stroke(); } }
+      wx.fillStyle = '#1d4ed8'; wx.fillRect(0,150,256,22); wx.fillStyle = '#e6c200'; wx.fillRect(0,174,256,4); }
+    else { wx.fillStyle = '#9b9488'; wx.fillRect(0,0,256,256); wx.strokeStyle = '#7d776c'; wx.lineWidth = 1.5;
+      for (let y=0;y<256;y+=12){ wx.beginPath(); wx.moveTo(0,y); wx.lineTo(256,y); wx.stroke(); for (let bx=((y/12)%2)*12; bx<256; bx+=24){ wx.beginPath(); wx.moveTo(bx,y); wx.lineTo(bx,y+12); wx.stroke(); } }
+      speckle(wx,256,256,600,['rgba(0,0,0,.08)'],2,5); wx.fillStyle = '#3d3d3d'; wx.fillRect(0,200,256,56); }
+    const wallTex = toTex(wc);
+    for (const [x,z,sw,sd,sh] of [[cx0, A.y0-6, w+24, 12, 80],[A.x0-6, cz0, 12, h, 80],[A.x1+6, cz0, 12, h, 80],[cx0, A.y1+6, w+24, 12, 80]]){
+      const t = wallTex.clone(); t.needsUpdate = true; t.repeat.set(Math.max(sw, sd)/96, sh/96);
+      const m = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({map: t})); m.scale.set(sw, sh, sd); m.position.set(x, sh/2, z); m.receiveShadow = true; scene.add(m);
+    }
+    // ceiling with light panels
+    const ceil = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color: key==='metro' ? 0x55585c : 0x4a4740})); ceil.scale.set(w+24, 4, h+24); ceil.position.set(cx0, 82, cz0); scene.add(ceil);
+    const panelMat = new THREE.MeshBasicMaterial({color:0xfff8e6});
+    for (let px = A.x0+70; px < A.x1-40; px += 150) for (let pz = A.y0+70; pz < A.y1-40; pz += 130){ const pl = new THREE.Mesh(GEO.box, panelMat); pl.scale.set(50, 1, 10); pl.position.set(px, 79.6, pz); scene.add(pl); }
+    // light strips on the back wall
+    // a few posters on the back wall
+    for (let x = A.x0+90; x < A.x1-60; x += 200){ const [pc2, px2] = makeCanvas(64,96); px2.fillStyle = ['#f97316','#0ea5e9','#a855f7','#22c55e'][Math.floor(Math.random()*4)]; px2.fillRect(0,0,64,96);
+      px2.fillStyle = '#fff'; px2.fillRect(6,10,52,30); px2.fillStyle = 'rgba(0,0,0,.35)'; for (let k=0;k<5;k++) px2.fillRect(6,50+k*8,40-k*4,4);
+      const pm = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pc2)})); pm.scale.set(30, 45, 1); pm.position.set(x, 42, A.y0+0.8); scene.add(pm); }
+    // obstacles
+    for (const o of A.obs){
+      if (o.kind === 'pit'){
+        const pit = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x2a2622})); pit.scale.set(o.w, 1, o.h); pit.position.set(o.x+o.w/2, 0.5, o.y+o.h/2); scene.add(pit);
+        const edge = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0xffd400})); edge.scale.set(o.w, 1.2, 5); edge.position.set(o.x+o.w/2, 1, o.y+3); scene.add(edge);
+        const rail = new THREE.MeshLambertMaterial({color:0x8a8a8a});
+        for (const rz of [o.y+40, o.y+66]){ const r = new THREE.Mesh(GEO.box, rail); r.scale.set(o.w, 2, 3); r.position.set(o.x+o.w/2, 1.5, rz); scene.add(r); }
+        // a stopped train
+        const train = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0xc9ccd1})); train.scale.set(330, 54, 52); train.position.set(3520, 28, o.y+53); train.castShadow = true; scene.add(train);
+        const stripe = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0x1d4ed8})); stripe.scale.set(332, 6, 53); stripe.position.set(3520, 22, o.y+53); scene.add(stripe);
+        const wins = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0x2a3a4a})); wins.scale.set(300, 14, 53); wins.position.set(3520, 40, o.y+53); scene.add(wins);
+        continue;
+      }
+      const m = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:o.col}));
+      m.scale.set(o.w, o.ht, o.h); m.position.set(o.x+o.w/2, o.ht/2, o.y+o.h/2); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      if (o.kind === 'car'){ const cab = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x223344})); cab.scale.set(o.w*0.85, 14, o.h*0.45); cab.position.set(o.x+o.w/2, o.ht+7, o.y+o.h*0.55); cab.castShadow = true; scene.add(cab); }
+    }
+    // exit pad + label
+    const pad = new THREE.Mesh(new THREE.RingGeometry(12, 18, 28), new THREE.MeshBasicMaterial({color:0x3ee0ff, transparent:true, opacity:0.75, side:THREE.DoubleSide}));
+    pad.rotation.x = -Math.PI/2; pad.position.set(A.exit.x, 0.9, A.exit.y); scene.add(pad);
+    const lab = makeLabel('EXIT', '#0e7490'); lab.position.set(A.exit.x, 40, A.exit.y); scene.add(lab);
+    const sign = makeLabel(A.name, key==='metro' ? '#1d4ed8' : '#9a6a12'); sign.position.set(cx0, 78, A.y0+2); sign.scale.set(110, 28, 1); scene.add(sign);
+  }
+})();
+
+// inside the mouth: a fleshy room; walls and ceiling close in like an elevator
+const bellyTex = fleshTex.clone(); bellyTex.needsUpdate = true; bellyTex.repeat.set(3, 2);
+const bellyMat = new THREE.MeshBasicMaterial({map: bellyTex, color: 0xd04848, side: THREE.BackSide, fog: false});
+const belly = new THREE.Group();
+{ belly.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, false), bellyMat));
+  const toothMat = new THREE.MeshBasicMaterial({color: 0xe8e2d2, fog: false});
+  for (let i=0;i<14;i++){ const a = i/14*Math.PI*2; const t = new THREE.Mesh(GEO.cone, toothMat);
+    t.position.set(Math.cos(a)*0.9, 0.5, Math.sin(a)*0.9); t.quaternion.setFromUnitVectors(V3(0,1,0), V3(-Math.cos(a)*0.6, -1, -Math.sin(a)*0.6).normalize()); t.scale.set(0.07, 0.22, 0.07); belly.add(t); }
+  for (let i=0;i<5;i++){ const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 6, 28), new THREE.MeshBasicMaterial({color: 0x5a0a10, fog:false}));
+    r.rotation.x = Math.PI/2; r.position.y = -0.4 + i*0.2; r.scale.set(0.99, 0.99, 1); belly.add(r); }
+  belly.visible = false; scene.add(belly); belly.position.set(6000, -1000, 6000); }
+const _mv = new THREE.Vector3();
+const ORG = { M0: V3(6000, -1000, 6000), H0: V3(6000, -1520, 6360), S0: V3(6000, -2080, 6640) };
+function organMat(color, rx, ry, side){ const t = fleshTex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); return new THREE.MeshBasicMaterial({map: t, color, side: side || THREE.BackSide, fog: false}); }
+const SLIDE1 = new THREE.CatmullRomCurve3([ORG.M0.clone().add(V3(0,-10,0)), ORG.M0.clone().add(V3(35,-90,25)), ORG.M0.clone().add(V3(-30,-180,95)), ORG.M0.clone().add(V3(30,-270,175)),
+  ORG.M0.clone().add(V3(-15,-360,255)), ORG.H0.clone().add(V3(0,45,-70)), ORG.H0.clone().add(V3(0,0,-40))]);
+const SLIDE2 = new THREE.CatmullRomCurve3([ORG.H0.clone().add(V3(0,-40,0)), ORG.H0.clone().add(V3(30,-130,50)), ORG.H0.clone().add(V3(-25,-240,140)), ORG.S0.clone().add(V3(15,140,-70)), ORG.S0.clone().add(V3(0,50,0))]);
+const organs = new THREE.Group(); scene.add(organs); organs.visible = false;
+const heart = new THREE.Group(), bubbles = [];
+let acid, slideMat1, slideMat2;
+{
+  // neck slides with muscle rings
+  const ringMat = new THREE.MeshBasicMaterial({color: 0x4a0610, fog: false, side: THREE.DoubleSide});
+  [[SLIDE1, 0xc85050], [SLIDE2, 0xb84a5a]].forEach(([curve, col], idx) => {
+    const m = organMat(col, 40, 1); if (idx === 0) slideMat1 = m; else slideMat2 = m;
+    organs.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 180, 9, 12, false), m));
+    const rings = [];
+    for (let i=1;i<28;i++){ const u = i/28, p = curve.getPointAt(u), tg = curve.getTangentAt(u);
+      rings.push([new THREE.TorusGeometry(8.6, 0.9, 6, 16), new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(V3(0,0,1), tg), V3(1,1,1))]); }
+    organs.add(new THREE.Mesh(mergeGeos(rings), ringMat));
+  });
+  // heart room with a big beating heart
+  const room = new THREE.Mesh(new THREE.SphereGeometry(48, 28, 18), organMat(0x8a2030, 5, 3)); room.position.copy(ORG.H0); organs.add(room);
+  const hm = organMat(0xd02a3a, 2, 2, THREE.FrontSide), vm = organMat(0x6a1a50, 2, 4, THREE.FrontSide);
+  for (const z of [-5, 5]){ const b = new THREE.Mesh(GEO.sphere, hm); b.scale.set(10, 10, 9); b.position.set(0, 4, z); heart.add(b); }
+  const tip = new THREE.Mesh(GEO.cone, hm); tip.scale.set(12, 18, 11); tip.rotation.x = Math.PI; tip.position.y = 2; heart.add(tip);
+  for (const [x,z,a] of [[2,-4,0.3],[-3,3,-0.4],[0,6,0.6]]){ const v = new THREE.Mesh(GEO.cyl, vm); v.scale.set(2.6, 22, 2.6); v.position.set(x, 18, z); v.rotation.z = a; heart.add(v); }
+  heart.position.copy(ORG.H0); heart.position.y -= 4; organs.add(heart);
+  // stomach with rising acid and bubbles
+  const stom = new THREE.Mesh(new THREE.SphereGeometry(64, 28, 18), organMat(0x9a7a4a, 6, 3)); stom.position.copy(ORG.S0); organs.add(stom);
+  const [ac, ax] = makeCanvas(256, 256); ax.fillStyle = '#5fae2a'; ax.fillRect(0,0,256,256);
+  for (let i=0;i<90;i++){ const bx = Math.random()*256, by = Math.random()*256, br = 2 + Math.random()*10, g = ax.createRadialGradient(bx-br*0.3, by-br*0.3, 0, bx, by, br);
+    g.addColorStop(0, 'rgba(230,255,170,.95)'); g.addColorStop(0.6, 'rgba(140,210,60,.6)'); g.addColorStop(1, 'rgba(60,120,20,0)'); ax.fillStyle = g; ax.beginPath(); ax.arc(bx, by, br, 0, 6.28); ax.fill(); }
+  const acidTex = toTex(ac, 4, 4);
+  acid = new THREE.Mesh(new THREE.CircleGeometry(63, 40), new THREE.MeshBasicMaterial({map: acidTex, color: 0xb8ff80, transparent: true, opacity: 0.88, side: THREE.DoubleSide, fog: false}));
+  acid.rotation.x = -Math.PI/2; acid.position.copy(ORG.S0); organs.add(acid);
+  const bm = new THREE.MeshBasicMaterial({color: 0xd8ff9a, transparent: true, opacity: 0.8, fog: false});
+  for (let i=0;i<14;i++){ const b = new THREE.Mesh(GEO.lowSphere, bm); b.userData = {ox: (Math.random()-0.5)*90, oz: (Math.random()-0.5)*90, sp: 6 + Math.random()*10, ph: Math.random()*20}; organs.add(b); bubbles.push(b); }
+}
+
+// gun crate with a light beam
+const crate = new THREE.Group();
+{ const box = new THREE.Mesh(GEO.box, new THREE.MeshLambertMaterial({color:0x5b6b2f})); box.scale.set(22, 12, 14); box.position.y = 6; box.castShadow = true;
+  const stripe = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({color:0xffd447})); stripe.scale.set(22.4, 3, 14.4); stripe.position.y = 8;
+  const beam = new THREE.Mesh(GEO.cyl, new THREE.MeshBasicMaterial({color:0xffd447, transparent:true, opacity:0.25, blending:THREE.AdditiveBlending, depthWrite:false}));
+  beam.scale.set(7, 600, 7); beam.position.y = 300;
+  crate.add(box, stripe, beam); crate.userData.beam = beam; crate.visible = false; scene.add(crate); }
+
+
+const mutGeoCache = {};
+const qAxis = (x,y,z,a) => new THREE.Quaternion().setFromAxisAngle(V3(x,y,z), a);
+const tubeGeo = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], p[2]))), 28, r, 8, false);
+const I4 = () => new THREE.Matrix4();
+// turn collected parts into meshes data; work out how far the neck must bend to bring the mouth down to you
+function finishParts(o, phase){
+  const out = {body: mergeGeos(o.P), legGeo: o.legGeo, hip: o.hip, legZ: o.legZ, legX: o.legX, scale: o.scale, mouth: o.mouth, rig: null, rigTheta: 0, reach: PHASES[phase].r + 14};
+  if (o.H && o.H.length && o.pivot){
+    const geo = mergeGeos(o.H); geo.translate(-o.pivot.x, -o.pivot.y, -o.pivot.z);
+    out.rig = {geo, pivot: o.pivot.clone()};
+    if (o.mouth) o.mouth = out.mouth = {type:o.mouth.type, geo:o.mouth.geo, pos:o.mouth.pos.clone().sub(o.pivot)};
+    const hx = o.headPt.x - o.pivot.x, hy = o.headPt.y - o.pivot.y, Ln = Math.hypot(hx, hy), phi = Math.atan2(hy, hx);
+    const a = Math.asin(Math.max(-1, Math.min(1, (19/o.scale - o.pivot.y)/Ln)));
+    out.rigTheta = phi - a;
+    out.reach = Math.max((o.pivot.x + Ln*Math.cos(a))*o.scale, PHASES[phase].r + 14);
+  }
+  return out;
+}
+// phases 1-5, built from the drawings
+function customMutant(phase){
+  const M = partMatrix, P = [];
+  const SK = 0xc9a59a, SHIRT = 0x56677a, RED = 0xc40f12, BLK = 0x050505, WH = 0xf2efe6, DK = 0x2a0505, NECK = 0xd09088, PANTS = 0x3b3f4a, SHOE = 0x1d1915;
+  const H = []; let T = P, pivot = null, headPt = null;
+  const eye = (x, y, z, sx, sy, sz) => { T.push([GEO.sphere, M(V3(x, y, z), null, V3(sx, sy, sz)), BLK], [GEO.sphere, M(V3(x + sx*0.8, y + sy*0.45, z - sz*0.3), null, V3(0.4,0.4,0.4)), WH]); };
+  let legGeo, hip, legZ, mouth = null;
+  if (phase === 1){ // big blocky human, ^ ^ eyes
+    hip = 14; legZ = 3.3;
+    legGeo = mergeGeos([[GEO.box, M(V3(0,-7,0), null, V3(4.4,14,4.4)), PANTS], [GEO.box, M(V3(1,-13.3,0), null, V3(6.4,1.6,4.8)), SHOE]]);
+    P.push([GEO.box, M(V3(0, 22.5, 0), null, V3(7.5, 17, 13)), SHIRT]);
+    for (const sz of [-1,1]){
+      P.push([GEO.box, M(V3(0, 23.3, sz*10.8), qAxis(1,0,0,-sz*0.45), V3(3.8, 15, 3.8)), SHIRT]);
+      P.push([GEO.sphere, M(V3(0, 16, sz*14.2), null, V3(2.3,2.3,2.3)), SK]);
+    }
+    P.push([GEO.cyl, M(V3(0, 32.5, 0), null, V3(2, 4, 2)), NECK]);
+    P.push([GEO.sphere, M(V3(0, 39, 0), null, V3(6, 6, 6)), RED]);
+    for (const ez of [-2.4, 2.4]){ // ^ shaped eyes
+      P.push([GEO.box, M(V3(5.6, 40, ez - 0.55), qAxis(1,0,0, 0.6), V3(0.7, 2.4, 0.7)), BLK]);
+      P.push([GEO.box, M(V3(5.6, 40, ez + 0.55), qAxis(1,0,0,-0.6), V3(0.7, 2.4, 0.7)), BLK]);
+    }
+  } else if (phase === 2){ // lumpy body, raised arms, wavy snake neck, big black eyes
+    hip = 13; legZ = 4.2;
+    legGeo = mergeGeos([[GEO.cyl, M(V3(0,-6.5,0), null, V3(2.9,13,2.9)), PANTS], [GEO.box, M(V3(1.6,-12.5,0), null, V3(8,1.8,5.4)), SHOE]]);
+    P.push([GEO.sphere, M(V3(0, 21, 0), null, V3(7, 9.5, 9.5)), SHIRT]);
+    for (const sz of [-1,1]){
+      P.push([GEO.sphere, M(V3(0, 27, sz*6.5), null, V3(4.2,4,4.2)), SHIRT], [GEO.sphere, M(V3(2, 17, sz*5.5), null, V3(3.2,3.2,3.2)), SHIRT]);
+      P.push([tubeGeo([[0,26,sz*8],[0,28,sz*13],[1,33,sz*16],[2,38.5,sz*16]], 1.9), I4(), SHIRT]);
+      P.push([GEO.sphere, M(V3(2, 40, sz*16), null, V3(2.4,2.4,2.4)), SK]);
+    }
+    P.push([tubeGeo([[0,28,0],[2,34,2],[-1.5,40,-1.5],[1.5,46,1.5],[2.5,53,0]], 1.5), I4(), NECK]);
+    P.push([GEO.sphere, M(V3(2.5, 57, 0), null, V3(4.2, 5.7, 4.2)), RED]);
+    eye(6.1, 58, -1.7, 0.9, 1.9, 1.25); eye(6.1, 58, 1.7, 0.9, 1.9, 1.25);
+  } else if (phase === 3 || phase === 4){ // giants
+    hip = 22; legZ = 5.6;
+    legGeo = mergeGeos([[GEO.cyl, M(V3(0,-11,0), null, V3(4.6,22,4.6)), SK], [GEO.sphere, M(V3(1.8,-21.6,0), null, V3(6,2.2,4.8)), SK]]);
+    P.push([GEO.sphere, M(V3(0, 36, 0), null, V3(11, 16, 12)), SK]);
+    P.push([GEO.sphere, M(V3(-2, 26, 0), null, V3(9, 8, 10)), SK]);
+    if (phase === 3){
+      for (const sz of [-1,1]){ P.push([tubeGeo([[0,42,sz*11],[0,48,sz*18],[1,56,sz*22],[2,64,sz*21]], 3), I4(), SK]); P.push([GEO.sphere, M(V3(2, 65, sz*20.6), null, V3(2.7,2.7,2.7)), SK]); }
+      T = H; pivot = V3(0, 48, 0); headPt = V3(8, 87, 0);
+      T.push([tubeGeo([[0,48,0],[3,56,-2],[-2,64,2],[2,72,-1],[4,80,0],[4.5,85,0]], 2.3), I4(), NECK]);
+      T.push([GEO.sphere, M(V3(5, 88.5, 0), null, V3(4.5, 6.5, 4.5)), RED]);
+      eye(8.6, 90.5, -1.6, 0.8, 1.7, 1.1); eye(8.6, 90.5, 1.6, 0.8, 1.7, 1.1);
+      mouth = {type:'tongue', pos:V3(8.5, 85.5, 0), geo: mergeGeos([[GEO.sphere, M(V3(0,-14,0), null, V3(2.7,15,2.5)), BLK], [GEO.sphere, M(V3(0,-1,0), null, V3(2.3,2.2,2.3)), DK]])};
+    } else {
+      P.push([tubeGeo([[0,42,11],[1,50,18],[2,60,19],[3,67,15]], 2.8), I4(), SK], [GEO.sphere, M(V3(3, 68, 14.6), null, V3(2.6,2.6,2.6)), SK]);
+      P.push([tubeGeo([[0,42,-11],[-2,36,-17],[-4,26,-19],[-3,15,-17]], 2.6), I4(), SK], [GEO.sphere, M(V3(-3, 14, -16.8), null, V3(2.4,2.4,2.4)), SK]);
+      T = H; pivot = V3(0, 46, 0); headPt = V3(12, 84, 0);
+      T.push([tubeGeo([[0,46,0],[-3,56,1],[-2,66,0],[3,76,0],[8.5,83,0]], 2.5), I4(), NECK]);
+      T.push([GEO.sphere, M(V3(9.5, 84, 0), null, V3(3.6, 6.2, 6.2)), RED]);
+      T.push([GEO.sphere, M(V3(11.6, 84, 0), null, V3(1.8, 4.6, 4.6)), 0x4a0008]);
+      for (let i=0;i<12;i++){ const a = i/12*Math.PI*2, d = V3(0.35, -Math.cos(a), -Math.sin(a)).normalize();
+        T.push([GEO.cone, M(V3(12.6, 84 + Math.cos(a)*4.4, Math.sin(a)*4.4), new THREE.Quaternion().setFromUnitVectors(V3(0,1,0), d), V3(0.7, 2.8, 0.7)), WH]); }
+      const petal = [[GEO.sphere, M(V3(0, 10, 0), null, V3(1.5, 8.5, 5.6)), RED], [GEO.sphere, M(V3(0.9, 10, 0), null, V3(0.8, 7, 4.4)), 0x8a1a22]];
+      for (let k=0;k<3;k++) petal.push([GEO.cone, M(V3(1.5, 6 + k*3.2, (k-1)*1.8), qAxis(0,0,1,-Math.PI/2), V3(0.55, 1.8, 0.55)), WH]);
+      mouth = {type:'flower', pos:V3(11.8, 84, 0), geo: mergeGeos(petal)};
+    }
+  } else { // phase 5: very tall, ribs, long hair to the ground, long black mouth
+    hip = 30; legZ = 3.1;
+    legGeo = mergeGeos([[GEO.cyl, M(V3(0,-15,0), null, V3(2.2,30,2.2)), SK], [GEO.sphere, M(V3(1.5,-29.6,0), null, V3(3.6,1.4,2.6)), SK]]);
+    P.push([GEO.cyl, M(V3(0, 42, 0), null, V3(4.6, 24, 5.6)), SK]);
+    for (let k=0;k<6;k++) P.push([GEO.box, M(V3(4.4, 35 + k*2.8, 0), null, V3(0.7, 0.7, 8 - Math.abs(k-2.5)*0.6)), 0x6a4a44]);
+    for (const sz of [-1,1]){
+      P.push([GEO.sphere, M(V3(0, 54, sz*5), null, V3(3.2,3,3.2)), SK]);
+      P.push([GEO.cone, M(V3(0, 0, sz*9), qAxis(1,0,0,-sz*0.08), V3(8.5, 56, 5.5)), 0x3e302b]);
+      for (let k=0;k<5;k++) P.push([GEO.cone, M(V3((k-2)*3.4, 1, sz*(13 + (k%2)*2)), qAxis(1,0,0, sz*Math.PI/2), V3(1.5, 6 + (k%3)*2, 0.8)), 0x3e302b]);
+    }
+    T = H; pivot = V3(0, 54, 0); headPt = V3(8, 106, 0);
+    T.push([tubeGeo([[0,54,0],[0,70,0],[0,86,0],[0.5,98,0],[3,104,0],[5,106,0]], 1.6), I4(), NECK]);
+    T.push([GEO.sphere, M(V3(6, 108.5, 0), null, V3(3.2, 6, 3.2)), RED]);
+    eye(8.8, 111, -1.2, 0.6, 1.1, 0.8); eye(8.8, 111, 1.2, 0.6, 1.1, 0.8);
+    mouth = {type:'tongue', pos:V3(8.6, 105.5, 0), geo: mergeGeos([[GEO.sphere, M(V3(0,-15,0), null, V3(2.5,16,2.3)), BLK]])};
+  }
+  return finishParts({P, H, pivot, headPt, mouth, legGeo, hip, legZ, legX: 0, scale: 1}, phase);
+}
+function mutantParts(phase, child){
+  const key = phase*10 + (child?1:0);
+  if (mutGeoCache[key]) return mutGeoCache[key];
+  if (MUT_LOOK[phase].custom && !child) return mutGeoCache[key] = customMutant(phase);
+  const L = MUT_LOOK[phase].custom ? {neck:10, scale:1} : MUT_LOOK[phase], M = partMatrix, H = [];
+  const SK = 0xc98a80, NECK = 0xd07a70, RED = 0xc40f12, DK = 0x2a0505, CL = [0x5b5148,0x4a5568,0x6b4f3a,0x3f4a3a][phase%4], BLK = 0x050505, WH = 0xf2efe6, GR = 0x7cb342, VE = 0x8e1020;
+  const P = [];
+  const legLen = L.tall ? 15 : 9.4, hip = L.crawl ? 9 : legLen;
+  let headX = 0, headY, shoulderY;
+  if (!L.crawl){
+    const tw = L.brute ? 8 : L.tall ? 4.2 : 5.6, td = L.brute ? 6.5 : L.tall ? 3.6 : 4.6, th = L.tall ? 15 : 12;
+    P.push([GEO.cyl, M(V3(L.brute ? -1 : 0, hip + th/2, 0), null, V3(tw, th, td)), CL]);
+    shoulderY = hip + th - 1.5;
+    if (L.belly) P.push([GEO.sphere, M(V3(3, hip+5.5, 0), null, V3(6.8, 7.2, 6.6)), SK], [GEO.sphere, M(V3(8.8, hip+7, 2), null, V3(1.4,1.4,1.4)), 0xd8c25a], [GEO.sphere, M(V3(8.2, hip+3.5, -2.5), null, V3(1.2,1.2,1.2)), 0xd8c25a]);
+    const armR = L.brute ? 3.2 : L.tall ? 1.2 : 1.7, armLen = L.brute ? 18 : L.tall ? 21 : 11;
+    for (const sz of [-1,1]){
+      const az = sz*(tw + armR + 0.3);
+      if (L.brute || L.tall){ // long arms hanging down
+        P.push([GEO.cyl, M(V3(1, shoulderY - armLen/2, az), null, V3(armR, armLen, armR)), SK]);
+        P.push([GEO.sphere, M(V3(1.5, shoulderY - armLen, az), null, V3(armR*1.5, armR*1.3, armR*1.5)), SK]);
+      } else { // reaching forward like a sleepwalker
+        P.push([GEO.cyl, M(V3(armLen/2, shoulderY, az), qAxis(0,0,1,-Math.PI/2), V3(armR, armLen, armR)), CL]);
+        P.push([GEO.sphere, M(V3(armLen + 1, shoulderY, az), null, V3(1.9,1.9,1.9)), SK]);
+        for (const f of [-0.8, 0, 0.8]) P.push([GEO.cyl, M(V3(armLen + 3, shoulderY, az + f), qAxis(0,0,1,-Math.PI/2), V3(0.35, 3, 0.35)), SK]);
+      }
+    }
+    if (L.brute) for (const sz of [-1,1]) P.push([GEO.ico0, M(V3(-1, shoulderY + 1.5, sz*tw*0.9), null, V3(4.2, 3.2, 4.2)), 0x4a2a20]);
+    headX = L.brute ? 3.5 : 1; headY = shoulderY + 1 + L.neck;
+    H.push([GEO.cyl, M(V3(headX*0.5, shoulderY + 0.5 + L.neck/2, 0), qAxis(0,0,1,-0.1 - (L.brute ? 0.3 : 0)), V3(1.5, L.neck + 1.5, 1.5)), NECK]);
+  } else { // on all fours
+    H.push([GEO.cyl, M(V3(0, hip + 1, 0), qAxis(0,0,1,-Math.PI/2), V3(4.6, 15, 4.2)), CL]);
+    for (const sz of [-1,1]){ H.push([GEO.cyl, M(V3(6.5, hip/2 + 0.5, sz*5.2), null, V3(1.7, hip + 1, 1.7)), SK]); H.push([GEO.sphere, M(V3(7.2, 0.8, sz*5.2), null, V3(2.4, 1.1, 2.2)), SK]); }
+    shoulderY = hip + 1; headX = 7.5 + L.neck*0.85; headY = hip + 1 + L.neck*0.55;
+    H.push([GEO.cyl, M(V3(7.5 + L.neck*0.42, hip + 1 + L.neck*0.27, 0), qAxis(0,0,1,-1.1), V3(1.5, L.neck*1.15, 1.5)), NECK]);
+  }
+  // the blood-red head
+  const hr = L.apex ? 5.4 : 4.6;
+  H.push([GEO.sphere, M(V3(headX, headY, 0), null, V3(hr, hr*1.08, hr)), RED]);
+  H.push([GEO.sphere, M(V3(headX - 0.8, headY + hr*0.55, 0), null, V3(hr*0.9, hr*0.45, hr*0.9)), 0x8a0a0c]);
+  if (L.sac) H.push([GEO.sphere, M(V3(headX + 1, headY - hr - 1.8, 0), null, V3(3.8, 3.2, 3.8)), GR]);
+  let jaw = null;
+  if (L.eyes){ // huge black eyes with a tiny shine
+    const ex = headX + hr*0.66, er = L.apex ? 2.6 : 2.5, zs = L.apex ? [-2.8, 0, 2.8] : [-2.4, 2.4];
+    for (const ez of zs){ H.push([GEO.sphere, M(V3(ex, headY + 1.5, ez), null, V3(er*0.8, er*1.3, er)), BLK]);
+      H.push([GEO.sphere, M(V3(ex + er*0.72, headY + 2.4, ez - 0.6), null, V3(0.45,0.45,0.45)), WH]); }
+  } else { // phase 1: small sick yellow eyes
+    for (const ez of [-1.6, 1.6]) H.push([GEO.sphere, M(V3(headX + hr*0.88, headY + 0.8, ez), null, V3(0.7,0.7,0.7)), 0xe8d24a]);
+  }
+  if (L.mouth){ // a LONG mouth, much wider than the head
+    const mw = L.apex ? 24 : 17, my = headY - hr*0.5, mx = headX + hr*0.55;
+    H.push([GEO.box, M(V3(mx, my + 0.7, 0), null, V3(3.4, 1.7, mw)), DK]);
+    H.push([GEO.box, M(V3(mx + 0.6, my - 0.4, 0), null, V3(1.5, 1.3, mw - 1)), WH]);
+    for (let tz = -mw/2 + 1.2; tz < mw/2 - 1; tz += 1.6) H.push([GEO.cone, M(V3(mx + 1.1, my - 0.9, tz), qAxis(1,0,0,Math.PI), V3(0.55, 1.4, 0.55)), WH]);
+    H.push([GEO.box, M(V3(mx - 0.6, my - 1, 0), null, V3(2.6, 1.6, mw - 0.6)), 0x1a0000]);
+    const jparts = [[GEO.box, M(V3(1.9, -1.3, 0), null, V3(3.6, 1.7, mw)), DK], [GEO.box, M(V3(2.5, -0.15, 0), null, V3(1.5, 1.2, mw - 1)), WH]];
+    for (let tz = -mw/2 + 2; tz < mw/2 - 1; tz += 1.6) jparts.push([GEO.cone, M(V3(3, 0.4, tz), null, V3(0.55, 1.4, 0.55)), WH]);
+    jaw = {pos: V3(mx - 1.7, my - 0.6, 0), geo: mergeGeos(jparts)};
+  }
+  if (L.twin){ // a second head growing out of the shoulder
+    const sy = shoulderY + 1.5;
+    P.push([GEO.cyl, M(V3(0, sy + 3, -6), qAxis(1,0,0,0.6), V3(1.2, 8, 1.2)), NECK]);
+    P.push([GEO.sphere, M(V3(0.5, sy + 6.6, -9.2), null, V3(3.4, 3.7, 3.4)), RED]);
+    P.push([GEO.sphere, M(V3(3.1, sy + 7.3, -8.1), null, V3(1.4, 2, 1.6)), BLK], [GEO.sphere, M(V3(3.1, sy + 7.3, -10.3), null, V3(1.4, 2, 1.6)), BLK]);
+    P.push([GEO.box, M(V3(3.1, sy + 5, -9.2), null, V3(1.6, 1, 9)), DK]);
+  }
+  if (L.hive){ // growths and tentacles on the back
+    for (let i=0;i<6;i++) P.push([GEO.sphere, M(V3(-4.5 - (i%2), shoulderY - 2 - i*1.6, (i%3 - 1)*3), null, V3(2.5,2.5,2.5)), VE]);
+    for (let i=0;i<4;i++) P.push([GEO.cone, M(V3(-4, shoulderY, (i - 1.5)*2.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.6 + i*0.4, 0, 0.9)), V3(1.2, 10, 1.2)), VE]);
+  }
+  if (L.apex) for (let i=0;i<7;i++){ const a = i/7*Math.PI*2;
+    P.push([GEO.cone, M(V3(headX + Math.cos(a)*hr*0.6, headY + hr*0.75, Math.sin(a)*hr*0.6), new THREE.Quaternion().setFromUnitVectors(V3(0,1,0), V3(Math.cos(a)*0.5, 1, Math.sin(a)*0.5).normalize()), V3(1.1, 7, 1.1)), 0x2a0a0a]); }
+  // blood on the clothes
+  for (let i=0;i<3;i++) P.push([GEO.sphere, M(V3(L.crawl ? 0 : (L.brute ? 7 : 5.3), L.crawl ? hip + 3.5 : hip + 3 + i*3, (i - 1)*2.4), null, V3(0.8, 1.6, 1.6)), 0x7a0c0c]);
+  const lw = L.brute ? 2.8 : 2.2;
+  const legGeo = mergeGeos([[GEO.cyl, M(V3(0, -legLen/2, 0), null, V3(lw, legLen, lw)), 0x3b342c], [GEO.box, M(V3(1, -legLen + 0.7, 0), null, V3(4.2, 1.4, 2.8)), 0x1d1915]]);
+  return mutGeoCache[key] = finishParts({P, H, pivot: V3(0, shoulderY, 0), headPt: V3(headX, headY, 0), mouth: jaw ? {type:'jaw', pos:jaw.pos, geo:jaw.geo} : null, legGeo, hip, legZ: L.brute ? 3.8 : 2.6, legX: L.crawl ? -6 : 0, scale: child ? 1.1 : L.scale}, phase);
+}
+function makeMutantMesh(m){
+  const parts = mutantParts(m.phase, m.child);
+  const mat = new THREE.MeshLambertMaterial({vertexColors:true, map:fleshTex, emissive:0x000000, transparent:true, opacity:1});
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.scale.setScalar(parts.scale); g.add(inner);
+  const body = new THREE.Mesh(parts.body, mat); body.castShadow = true; inner.add(body);
+  const legs = [-1, 1].map(sz => { const l = new THREE.Mesh(parts.legGeo, mat); l.position.set(parts.legX, parts.hip, sz*parts.legZ); l.castShadow = true; inner.add(l); return l; });
+  let jaw = null, petals = null, parent = inner, rig = null, mouthObj = null;
+  if (parts.rig){ rig = new THREE.Group(); rig.position.copy(parts.rig.pivot); const rm = new THREE.Mesh(parts.rig.geo, mat); rm.castShadow = true; rig.add(rm); inner.add(rig); parent = rig; }
+  if (parts.mouth && parts.mouth.type === 'flower'){
+    const head = new THREE.Group(); head.position.copy(parts.mouth.pos); petals = [];
+    for (let i=0;i<5;i++){ const spin = new THREE.Group(); spin.rotation.x = i/5*Math.PI*2; const hinge = new THREE.Group(); spin.add(hinge);
+      const pm = new THREE.Mesh(parts.mouth.geo, mat); pm.castShadow = true; hinge.add(pm); head.add(spin); petals.push(hinge); }
+    parent.add(head); mouthObj = head;
+  } else if (parts.mouth){ jaw = new THREE.Mesh(parts.mouth.geo, mat); jaw.position.copy(parts.mouth.pos); parent.add(jaw); mouthObj = jaw; }
+  g.userData.mat = mat; g.userData.body = body; g.userData.legs = legs; g.userData.jaw = jaw; g.userData.petals = petals;
+  g.userData.jawType = parts.mouth ? parts.mouth.type : null; g.userData.inner = inner;
+  g.userData.rig = rig; g.userData.rigTheta = parts.rigTheta; g.userData.mouthObj = mouthObj || rig;
+  return g;
+}
+function makeGooMesh(gd){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(GEO.sphere, gooMat); base.receiveShadow = true;
+  const blobs = [];
+  for (let i=0;i<4;i++){ const b = new THREE.Mesh(GEO.lowSphere, gooMat); blobs.push(b); g.add(b); }
+  const core = new THREE.Mesh(GEO.sphere, gooCoreMat);
+  g.add(base, core);
+  g.userData = {base, core, blobs};
+  return g;
+}
+const ITEM_COL = {food:0xf59e0b, ammo:0xe0b81c, med:0xf5f5f5};
+function makeItemMesh(it){
+  const g = new THREE.Group();
+  let box;
+  if (it.type === 'food'){
+    box = new THREE.Mesh(GEO.cyl, [ITEM_MATS.food, ITEM_MATS.tin, ITEM_MATS.tin]); box.scale.set(5.5, 12, 5.5);
+  } else {
+    box = new THREE.Mesh(GEO.box, ITEM_MATS[it.type]); box.scale.set(it.type === 'ammo' ? 15 : 13, it.type === 'ammo' ? 9 : 11, it.type === 'ammo' ? 9 : 11);
+  }
+  box.castShadow = true; g.add(box);
+  const glow = new THREE.Mesh(new THREE.RingGeometry(9, 12, 20), new THREE.MeshBasicMaterial({color: ITEM_COL[it.type], transparent:true, opacity:0.45, side:THREE.DoubleSide}));
+  glow.rotation.x = -Math.PI/2; glow.position.y = -10; g.add(glow);
+  g.userData.box = box; g.userData.glow = glow;
+  return g;
+}
+
+// ================= RENDER =================
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+let camInit = false;
+const tmpC = new THREE.Color();
+function render(now){
+  const tt = now/1000;
+  const P = PHASES[G.phase] || {};
+  const f = G.t / G.dayLen;
+  const dark = f < 0.6 ? 0 : f < 0.75 ? (f-0.6)/0.15*0.85 : 0.85;
+  const tint = G.phase/10;
+
+  // sky / lights
+  const inside = player.area !== 'city';
+  const dn = Math.min(1, dark/0.85);
+  skyTop.copy(SKY.dayTop).lerp(SKY.redTop, tint*0.6).lerp(SKY.nightTop, dn);
+  skyHor.copy(SKY.dayHor).lerp(SKY.redHor, tint*0.6).lerp(SKY.nightHor, dn);
+  skyMat.uniforms.top.value.copy(skyTop); skyMat.uniforms.bottom.value.copy(skyHor);
+  if (inside) tmpC.setHex(0x0a0b10); else tmpC.copy(skyHor);
+  scene.background.copy(tmpC); scene.fog.color.copy(tmpC);
+  sky.visible = !inside; stars.visible = !inside && dn > 0.05; stars.material.opacity = dn;
+  sunSprite.visible = !inside && dn < 0.95; sunSprite.material.opacity = 1 - dn;
+  sunSprite.material.color.setRGB(1, 0.95 - tint*0.3, 0.85 - tint*0.45);
+  for (const m of FACADE_MATS) m.emissiveIntensity = inside ? 0 : dn*1.05;
+  lampHeadMat.color.setRGB(0.72 + dn*0.28, 0.72 + dn*0.2, 0.72 - dn*0.2);
+  hemi.intensity = inside ? 0.7 : 0.95*(1 - dark*0.55);
+  sun.intensity = inside ? 0.25 : 0.9*(1 - dark*0.85);
+  sun.color.setRGB(1, 0.95 - tint*0.25, 0.87 - tint*0.35);
+  plight.intensity = inside ? 0.6 : dark*3.2;
+  groundMat.color.setRGB(1, 1 - tint*0.25, 1 - tint*0.3);
+  gooMat.emissive.setRGB(0.23 + dark*0.4 + Math.sin(tt*2)*0.05, 0, 0.02);
+
+  // player
+  playerMesh.visible = !pov;
+  playerMesh.position.set(player.x, 0, player.y);
+  playerMesh.rotation.y = -Math.atan2(player.ay, player.ax);
+  const lg = playerMesh.userData.legs, sw = player.moving ? Math.sin(player.walk)*0.7 : 0;
+  lg[0].rotation.z = sw; lg[1].rotation.z = -sw;
+  playerMesh.userData.ring.material.color.setHex(player.hurt > 0 ? 0xff3333 : (player.inf > 30 ? 0xff8888 : 0xffffff));
+  playerMesh.userData.gun.visible = player.hasGun;
+  plight.position.set(player.x, 60, player.y);
+  flameLight.position.set(player.x + player.ax*26, 18, player.y + player.ay*26);
+  flameLight.intensity = player.flashT > 0 ? 3 : 0;
+
+  // stranded survivor + door pads
+  stranded.visible = !!G.stranded;
+  if (G.stranded){ stranded.position.set(G.stranded.x, 0, G.stranded.y); stranded.userData.p.rotation.y = tt*1.2; stranded.userData.beam.material.opacity = 0.16 + 0.1*Math.sin(tt*4); }
+  for (const d of doors) d.pad.material.opacity = 0.5 + 0.3*Math.sin(tt*4);
+
+  // gun crate
+  crate.visible = !!G.gun;
+  if (G.gun){ crate.position.set(G.gun.x, 0, G.gun.y); crate.rotation.y = tt*0.5; crate.userData.beam.material.opacity = 0.18 + 0.1*Math.sin(tt*4); }
+
+  // camera
+  const swd = player.swallowed;
+  belly.visible = false; organs.visible = false;
+  if (swd && swd.t < 0.6 && swd.m.mesh && swd.m.mesh.userData.mouthObj){
+    // being pulled into the mouth
+    swd.m.mesh.userData.mouthObj.getWorldPosition(_mv);
+    const q = swd.t/0.6, e = q*q;
+    camera.position.set(player.x + (_mv.x - player.x)*e, 23 + (_mv.y - 23)*e, player.y + (_mv.z - player.y)*e);
+    camera.lookAt(_mv.x + Math.cos(swd.m.wa)*4, _mv.y, _mv.z + Math.sin(swd.m.wa)*4);
+    vmGun.visible = false;
+  } else if (swd){
+    // inside the infected: mouth -> neck slide -> heart -> slide -> stomach
+    const st = swallowStage(swd.t), C = ORG;
+    organs.visible = true; sky.visible = false; stars.visible = false; sunSprite.visible = false; scene.background.setHex(0x160003);
+    const cp = Math.cos(player.pitch||0), spt = Math.sin(player.pitch||0);
+    const lookFree = pos => { camera.position.copy(pos); camera.lookAt(pos.x + player.fx*cp*100, pos.y + spt*100, pos.z + player.fy*cp*100); };
+    const beat = Math.max(0, Math.sin(tt*7.5))*0.6 + Math.max(0, Math.sin(tt*7.5 - 1.2))*0.4;
+    heart.scale.setScalar(1 + beat*0.12);
+    if (st.name === 'mouth'){
+      // walls slowly close in while it carries you up
+      const e = Math.pow(st.u, 1.2), pulse = 1 + Math.sin(tt*9)*0.04;
+      belly.visible = true; belly.scale.set((26 - 13*e)*pulse, 38 - 22*e, (26 - 13*e)*pulse);
+      bellyTex.offset.y = -tt*0.45; bellyMat.color.setRGB(0.82 - st.u*0.2, 0.28, 0.28);
+      lookFree(C.M0);
+    } else if (st.name === 'slide1' || st.name === 'slide2'){
+      const curve = st.name === 'slide1' ? SLIDE1 : SLIDE2, u = Math.min(0.995, st.u*st.u*(3 - 2*st.u));
+      const p = curve.getPointAt(u), p2 = curve.getPointAt(Math.min(1, u + 0.02));
+      camera.position.copy(p); camera.lookAt(p2);
+      (st.name === 'slide1' ? slideMat1 : slideMat2).map.offset.x = -tt*1.5;
+    } else if (st.name === 'heart'){
+      lookFree(_mv.copy(C.H0).add(V3(0, 0, -34)));
+    } else {
+      const lvl = C.S0.y - 52 + st.u*58;
+      acid.position.y = lvl + Math.sin(tt*2)*0.6; acid.material.map.offset.x = tt*0.05;
+      for (const b of bubbles){ const d = b.userData, h = ((tt*d.sp + d.ph) % 20); b.position.set(C.S0.x + d.ox*(0.4 + st.u*0.3), lvl + h, C.S0.z + d.oz*(0.4 + st.u*0.3)); b.scale.setScalar(1 + h*0.08); b.visible = h < 16; }
+      lookFree(_mv.copy(C.S0).add(V3(0, 8, 0)));
+    }
+    vmGun.visible = player.hasGun && st.name !== 'slide1' && st.name !== 'slide2'; vmGun.position.z = -9 + player.flashT*25;
+  } else if (pov){
+    const bob = player.moving ? Math.sin(player.walk*1.0)*0.9 : 0;
+    const shk = (G.dmgFlash||0) * 1.6;
+    camera.position.set(player.x + (Math.random()-0.5)*shk, 23 + bob + (Math.random()-0.5)*shk, player.y + (Math.random()-0.5)*shk);
+    // look slightly toward the auto-aim target so the crosshair feels right
+    const cp = Math.cos(player.pitch||0), spt = Math.sin(player.pitch||0);
+    camera.lookAt(player.x + player.fx*cp*100, 23 + bob + spt*100, player.y + player.fy*cp*100);
+    scene.fog.near = inside ? 220 : 260; scene.fog.far = inside ? 800 : 1150;
+    vmGun.visible = player.hasGun;
+    vmGun.position.z = -9 + player.flashT*25; vmGun.position.y = -4.2 + bob*0.15;
+  } else {
+    const targetPos = new THREE.Vector3(player.x, 330, player.y + 250);
+    const targetLook = new THREE.Vector3(player.x, 0, player.y - 20);
+    if (!camInit){ camPos.copy(targetPos); camLook.copy(targetLook); camInit = true; }
+    camPos.lerp(targetPos, 0.12); camLook.lerp(targetLook, 0.12);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    scene.fog.near = inside ? 400 : 520; scene.fog.far = inside ? 780 : 1250;
+    vmGun.visible = false;
+  }
+  sun.position.set(player.x + SUN_DIR.x*600, SUN_DIR.y*600 + 150, player.y + SUN_DIR.z*600); sun.target.position.set(player.x, 0, player.y);
+
+  // sky follows the camera
+  sky.position.copy(camera.position); stars.position.copy(camera.position);
+  sunSprite.position.copy(camera.position).addScaledVector(SUN_DIR, 2000);
+
+  // allies
+  sync(allies, groups.ally, makeAllyMesh, (a, g) => {
+    g.position.set(a.x, 0, a.y); g.rotation.y = -a.wa;
+    const s = a.moving ? Math.sin(a.walk)*0.7 : 0; g.userData.legs[0].rotation.z = s; g.userData.legs[1].rotation.z = -s;
+    g.userData.mark.position.y = 34 + Math.sin(tt*3 + a.seed)*2; g.userData.mark.rotation.y = tt*2;
+    g.userData.mark.visible = !(a.hit > 0 && (tt*12 % 1) < 0.5);
+  });
+
+  // civilians
+  sync(civs, groups.civ, makeCivMesh, (c, g) => {
+    g.position.set(c.x, 0, c.y); g.rotation.y = -c.wa;
+    const s = Math.sin(tt*(c.sp>50?16:9) + c.seed)*0.6; g.userData.legs[0].rotation.z = s; g.userData.legs[1].rotation.z = -s;
+  });
+
+  // mutants
+  sync(mutants, groups.mut, makeMutantMesh, (m, g) => {
+    const MP = PHASES[m.phase];
+    g.position.set(m.x, 0, m.y); g.rotation.y = -m.wa;
+    const ud = g.userData;
+    const sw = Math.sin(tt*m.speed*0.14 + m.seed)*0.55;
+    ud.legs[0].rotation.z = sw; ud.legs[1].rotation.z = -sw;
+    ud.inner.rotation.z = m.phase === 1 ? Math.sin(tt*17 + m.seed)*0.05 : Math.sin(tt*3 + m.seed)*0.015; // twitching / swaying
+    ud.inner.rotation.x = m.phase <= 2 ? Math.sin(tt*11 + m.seed*2)*0.04 : Math.sin(tt*1.3 + m.seed)*0.02;
+    const swl = player.swallowed, held = swl && swl.m === m;
+    const wantL = m.lunge > 0 ? 1 : (held && swl.t < 0.6 ? 1 : 0);
+    m.lungeA += (wantL - m.lungeA) * (wantL > m.lungeA ? 0.1 : 0.05);
+    if (ud.rig) ud.rig.rotation.z = -m.lungeA * ud.rigTheta;
+    const snap = m.chompT > 0 || (held && swl.t > 0.3), k = snap ? (held ? 0.18 : 0.6) : 0.1;
+    if (m.lunge > 0) m.near = true;
+    if (ud.petals){ // flower head: petals spread open near you, SNAP shut when it bites
+      const want = snap ? -1.45 : (m.near ? 0.4 : -0.55 + 0.15*Math.sin(tt*2 + m.seed));
+      m.jawA += (want - m.jawA)*k; for (const h of ud.petals) h.rotation.z = m.jawA;
+    } else if (ud.jaw && ud.jawType === 'tongue'){ // long black mouth swings toward you and snaps up
+      const want = snap ? 0 : (m.near ? 1.0 : 0.42 + 0.12*Math.sin(tt*1.7 + m.seed));
+      m.jawA += (want - m.jawA)*k; ud.jaw.rotation.z = m.jawA;
+      const sy = snap ? 0.45 : 1; ud.jaw.scale.y += (sy - ud.jaw.scale.y)*0.5;
+    } else if (ud.jaw){ // hinged jaw
+      const want = snap ? 0 : (m.near ? 1.0 : 0.25 + 0.15*Math.sin(tt*2 + m.seed));
+      m.jawA += (want - m.jawA)*k; ud.jaw.rotation.z = -m.jawA;
+    }
+    const mat = ud.mat;
+    if (m.hit > 0) mat.emissive.setHex(0xff8800); else mat.emissive.setRGB(0.1 + dark*0.3, 0.01, 0.01);
+    if (MP.stealth){ const d = dist(m,player); const op = d < 95 ? 0.9 : 0.1; mat.opacity += (op - mat.opacity)*0.15; mat.depthWrite = mat.opacity > 0.8; }
+  }, m => m.phase*10 + (m.child?1:0));
+
+  // goo
+  sync(goo, groups.goo, makeGooMesh, (gd, g) => {
+    g.position.set(gd.x, 0, gd.y);
+    const r = gd.r, ud = g.userData, w = Math.sin(tt*2 + gd.seed);
+    ud.base.scale.set(r*(1+0.06*w), Math.max(1.5, r*0.18), r*(1-0.06*w)); ud.base.position.y = 0;
+    ud.core.scale.set(r*0.35, Math.max(1, r*0.28 + Math.sin(tt*3+gd.seed)*1.5), r*0.35); ud.core.position.y = r*0.05;
+    ud.blobs.forEach((b,i) => { const a = gd.seed + i*1.7, rr = r*0.75;
+      b.position.set(Math.cos(a)*rr, 0, Math.sin(a)*rr); const s = Math.max(1, r*0.3*(1+0.2*Math.sin(tt*2.5+i+gd.seed))); b.scale.set(s, s*0.6, s); });
+  });
+
+  // items
+  sync(items, groups.item, makeItemMesh, (it, g) => {
+    g.position.set(it.x, 12 + Math.sin(tt*3 + it.seed)*2.5, it.y);
+    g.userData.box.rotation.y = tt*1.5 + it.seed;
+    g.userData.glow.position.y = -g.position.y + 0.8;
+  }, it => it.type);
+
+  // spit
+  sync(spits, groups.spit, () => { const m = new THREE.Mesh(GEO.lowSphere, spitMat); m.scale.setScalar(4); return m; },
+    (s, m) => m.position.set(s.x, 14, s.y));
+
+  // bullets
+  sync(bullets, groups.bullet, () => { const m = new THREE.Mesh(GEO.box, bulletMat); m.scale.set(9, 1.4, 1.4); return m; },
+    (b, m) => { m.position.set(b.x, pov ? 19 : 14, b.y); m.rotation.y = -b.a; });
+
+  renderer.render(scene, camera);
+
+  // infection vignette
+  if (player.swallowed){ const st = swallowStage(player.swallowed.t), msg = document.getElementById('msg');
+    const how = player.hasGun && player.ammo > 0 ? '🔫 SHOOT' : '👊 PUNCH';
+    msg.textContent = st.name === 'pull' ? '😱 SWALLOWED!' : st.name === 'mouth' ? `${how} — ${SW_INFO.mouth.msg}` : SW_INFO[st.name] ? SW_INFO[st.name].msg : '';
+    msg.style.opacity = 1;
+    document.getElementById('redfx').style.opacity = st.name === 'mouth' ? 0.2 + st.u*0.35 : st.name === 'stomach' ? 0.25 + st.u*0.65 : st.name === 'heart' ? 0.25 + 0.2*Math.max(0, Math.sin(tt*7.5)) : 0.15;
+  } else
+  {
+    // the more hurt or infected you are, the redder the screen
+    const vig = Math.max(
+      (G.dmgFlash||0) * 0.95,
+      player.inf > 20 ? Math.min(1, (player.inf - 20)/80) * 0.75 * (0.8 + 0.2*Math.sin(tt*5)) : 0,
+      player.hp < 40 ? (40 - player.hp)/40 * 0.7 * (0.6 + 0.4*Math.sin(tt*6)) : 0,
+      (G.warnT||0) > 0 ? 0.45 * (0.5 + 0.5*Math.sin(tt*18)) : 0);
+    document.getElementById('redfx').style.opacity = vig < 0.01 ? '0' : vig.toFixed(3);
+  }
+
+  // damage flash bookkeeping + full-screen red tint from infection
+  { const rdt = Math.min(0.05, Math.max(0, tt - (G.lastTT || tt))); G.lastTT = tt;
+    const hpLoss = Math.max(0, (G.lastHp ?? player.hp) - player.hp), infGain = Math.max(0, player.inf - (G.lastInf ?? player.inf));
+    G.lastHp = player.hp; G.lastInf = player.inf;
+    G.dmgFlash = Math.min(1, (G.dmgFlash||0) * Math.exp(-rdt*2.5) + hpLoss*0.07 + infGain*0.05); if (G.dmgFlash < 0.005) G.dmgFlash = 0;
+    G.warnT = Math.max(0, (G.warnT||0) - rdt);
+    const tint = Math.min(0.6, player.inf/100*0.45 + (G.dmgFlash||0)*0.3); document.getElementById('redtint').style.opacity = tint < 0.01 ? '0' : tint.toFixed(3);
+    // arrows at the screen edge pointing at infected close to you that you can't see
+    const ths = document.querySelectorAll('.th'); let n = 0;
+    if (!player.swallowed && G.running){
+      const near = mutants.filter(m => m.area === player.area && dist(m, player) < 260 && !(PHASES[m.phase].stealth && dist(m,player) > 95))
+        .sort((a,b) => dist(a,player) - dist(b,player));
+      const cx = innerWidth/2, cy = innerHeight/2, R = Math.min(cx, cy) * 0.82;
+      for (const m of near){ if (n >= ths.length) break;
+        let d = Math.atan2(m.y - player.y, m.x - player.x) - player.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(d) < 0.55) continue; // already on screen
+        const el = ths[n++]; el.style.display = 'block';
+        el.style.left = (cx + Math.sin(d)*R) + 'px'; el.style.top = (cy - Math.cos(d)*R) + 'px';
+        el.style.transform = `rotate(${d}rad) scale(${1.4 - dist(m,player)/260*0.6})`; el.style.opacity = 1 - dist(m,player)/320;
+      }
+    }
+    for (; n < ths.length; n++) ths[n].style.display = 'none';
+  }
+
+  // minimap (shows the area you're in)
+  const A = AREAS[player.area], aw = A.x1-A.x0, ah = A.y1-A.y0, sc = Math.min(120/aw, 90/ah);
+  const ox = (120 - aw*sc)/2 - A.x0*sc, oy = (90 - ah*sc)/2 - A.y0*sc;
+  const MX = x => ox + x*sc, MY = y => oy + y*sc;
+  mx.clearRect(0,0,120,90);
+  mx.fillStyle = inside ? '#222831' : '#00000000'; mx.fillRect(MX(A.x0), MY(A.y0), aw*sc, ah*sc);
+  for (const b of obsOf(player.area)){ mx.fillStyle = b.tree ? '#2f6b2a' : b.car ? '#888' : '#666'; mx.fillRect(MX(b.x), MY(b.y), Math.max(1,b.w*sc), Math.max(1,b.h*sc)); }
+  if (!inside){
+    mx.fillStyle = '#e0283a'; for (const g of goo){ mx.beginPath(); mx.arc(MX(g.x), MY(g.y), Math.max(1.2, g.r*sc), 0, 6.28); mx.fill(); }
+    mx.fillStyle = '#7ab8ff'; for (const c of civs) mx.fillRect(MX(c.x)-0.5, MY(c.y)-0.5, 1.5, 1.5);
+    for (const d of doors){ mx.fillStyle = d.shop ? '#ffd447' : '#3ee0ff'; mx.fillRect(MX(d.outX)-2.5, MY(d.outY)-2.5, 5, 5); }
+    if (G.gun && (tt*3 % 1) < 0.6){ mx.fillStyle = '#ffd447'; mx.beginPath(); mx.arc(MX(G.gun.x), MY(G.gun.y), 4, 0, 6.28); mx.fill(); }
+    if (G.stranded && (tt*3 % 1) < 0.6){ mx.fillStyle = '#4ade80'; mx.beginPath(); mx.arc(MX(G.stranded.x), MY(G.stranded.y), 4, 0, 6.28); mx.fill(); }
+  } else { mx.fillStyle = '#3ee0ff'; mx.fillRect(MX(A.exit.x)-3, MY(A.exit.y)-3, 6, 6); }
+  mx.fillStyle = '#ff8a8a'; for (const m of mutants) if (m.area === player.area && !PHASES[m.phase].stealth) mx.fillRect(MX(m.x)-1, MY(m.y)-1, 2.5, 2.5);
+  mx.fillStyle = '#4ade80'; for (const a of allies) mx.fillRect(MX(a.x)-1.5, MY(a.y)-1.5, 3, 3);
+  mx.fillStyle = '#fff'; mx.fillRect(MX(player.x)-2, MY(player.y)-2, 4, 4);
+  mx.strokeStyle = '#fff'; mx.beginPath(); mx.moveTo(MX(player.x), MY(player.y)); mx.lineTo(MX(player.x) + player.fx*8, MY(player.y) + player.fy*8); mx.stroke();
+
+  // HUD
+  document.getElementById('title').textContent = `Day ${G.day} / ${LAST_DAY}` + (f > 0.7 ? ' 🌙' : ' ☀️');
+  document.getElementById('phase').textContent = (G.phase ? `Phase ${G.phase}: ${P.name}` : 'No outbreak… yet') + (inside ? ` · 🛡️ ${A.name}` : '');
+  document.getElementById('bTime').style.width = (100 - f*100) + '%';
+  document.getElementById('bHp').style.width = Math.max(0,player.hp) + '%';
+  document.getElementById('bFood').style.width = player.food + '%';
+  document.getElementById('bInf').style.width = player.inf + '%';
+  document.getElementById('bFuel').style.width = (player.hasGun ? Math.min(100, player.ammo/0.8) : 0) + '%';
+  document.getElementById('ammoLbl').textContent = player.hasGun ? `Ammo ${player.ammo}` : (G.gun ? 'Find gun!' : 'No gun');
+  document.getElementById('stats').textContent = `Team ${allies.length} · Humans ${civs.length} · Mutants ${mutants.length}`;
+}
+
+const mini = document.getElementById('mini'), mx = mini.getContext('2d');
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (G.running && !G.over) update(dt);
+  if (player) render(now);
+  requestAnimationFrame(loop);
+}
+resize();
+startScreen();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Last Stop: Don't Step Out</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#07080b;color:#e8ecf2;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+  #app{max-width:820px;margin:0 auto;padding:10px;display:flex;flex-direction:column;gap:10px;user-select:none;-webkit-user-select:none}
+  h1{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#7c8598;margin:2px 0 0;text-align:center}
+  #wrap{position:relative}
+  canvas{display:block;width:100%;aspect-ratio:16/10;border-radius:14px;background:#000;box-shadow:0 0 0 1px #232a36;touch-action:none}
+  #msg{background:#10141b;border:1px solid #222a36;border-radius:12px;padding:11px 14px;font-size:15px;line-height:1.45;min-height:64px}
+  #msg b{color:#fff}
+  #msg .red{color:#ff5a5a;font-weight:700}
+  #msg .good{color:#7ee2a8;font-weight:700}
+  #msg .dim{color:#8a93a6;font-size:13px}
+  #msg .opts{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  #msg .opts button{font:inherit;font-size:15px;text-align:left;color:#e8ecf2;background:#1d2532;border:1px solid #2f3a4c;border-radius:11px;padding:11px 12px;cursor:pointer}
+  #msg .opts button.danger{border-color:#8a3030}
+  #msg .opts button.go{background:#1f5a3a;border-color:#2f8a58}
+  #msg .opts button:active{transform:scale(.98)}
+  #controls{display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr .85fr;gap:8px;touch-action:none}
+  #sprint{font-size:15px;line-height:1.1}
+  #sprint.on{background:#7a4a10;border-color:#c07a20}
+  #controls.locked{opacity:.35;pointer-events:none}
+  .btn{font:inherit;font-weight:700;font-size:22px;color:#e8ecf2;background:#1b2230;border:1px solid #303b4e;border-radius:16px;height:70px;touch-action:none;cursor:pointer}
+  .btn.on{background:#2a3550}
+  #use{background:#244f9c;border-color:#3d6fc6;font-size:15px;line-height:1.15;padding:0 8px}
+  #use.idle{background:#1b2230;border-color:#303b4e;color:#6b7488}
+  #overlay{position:absolute;inset:0;border-radius:14px;background:rgba(0,0,0,.84);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:10px;overflow:auto}
+  #overlay[hidden]{display:none}
+  #overlay h2{margin:0;font-size:26px;letter-spacing:.04em}
+  #overlay p{margin:0;color:#b8c0cf;font-size:14px;max-width:460px;line-height:1.45}
+  #overlay .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  #overlay button{font:inherit;font-size:16px;font-weight:700;color:#fff;background:#244f9c;border:1px solid #3d6fc6;border-radius:12px;padding:12px 20px;cursor:pointer}
+  #overlay button.sec{background:#1b2230;border-color:#303b4e}
+  .eyes{font-size:30px;letter-spacing:6px;text-shadow:0 0 12px #fff}
+  .keys{font-size:12px;color:#6b7488;text-align:center}
+  #phone{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:20;padding:16px}
+  #phone[hidden]{display:none}
+  .device{position:relative;height:min(600px,86vh);aspect-ratio:9/17;max-width:92vw;background:#050505;border-radius:28px;padding:9px;box-shadow:0 0 0 2px #333,0 18px 50px rgba(0,0,0,.7);display:flex;flex-direction:column}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:34%;height:12px;background:#050505;border-radius:0 0 8px 8px;z-index:2}
+  .pscreen{flex:1;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,#243b55,#141e30);padding:26px 14px 10px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#fff}
+  .pscreen.dead{background:#000;align-items:center;justify-content:center;color:#666}
+  .pscreen .bar{display:flex;justify-content:space-between;font-size:10px;opacity:.85;padding:0 4px}
+  .pscreen .clock{text-align:center;font-size:52px;font-weight:300;margin-top:2px}
+  .pscreen .sub{text-align:center;font-size:12px;opacity:.7;margin-top:-4px}
+  .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:auto;margin-bottom:14px}
+  .app{background:none;border:0;color:#fff;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:0}
+  .app span{font-size:28px;width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.15)}
+  .app.on span{background:#ffe066;box-shadow:0 0 12px #ffe066}
+  .ptitle{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
+  .ptitle button{background:none;border:0;color:#7cc4ff;font:inherit;font-size:15px;cursor:pointer;padding:0}
+  .plist{overflow:auto;display:flex;flex-direction:column;gap:6px;flex:1}
+  .bubble{background:rgba(255,255,255,.14);border-radius:10px;padding:6px 8px;line-height:1.3}
+  .bubble .from{font-size:10px;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
+  .bubble.alert{background:#fff;color:#a00;font-weight:700}
+  .bubble.weird{background:#2a0000;color:#f99}
+  .note{line-height:1.45}
+  .note s{opacity:.5}
+  .home{height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .home::after{content:"";width:34%;height:4px;border-radius:2px;background:#666}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Last Stop · Don't Step Out</h1>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="controls">
+    <button class="btn" id="left">◀</button>
+    <button class="btn" id="right">▶</button>
+    <button class="btn" id="sprint">🏃<br>RUN</button>
+    <button class="btn idle" id="use">USE</button>
+    <button class="btn" id="phoneBtn">📱</button>
+  </div>
+  <div class="keys">Keyboard: ← → or A / D to walk · hold Shift to run · E or Space to use · P for phone</div>
+</div>
+
+<div id="phone" hidden><div class="device"><div class="notch"></div><div class="pscreen" id="pscreen"></div><div class="home" id="phoneHome"></div></div></div>
+<script>
+/* ======================= setup ======================= */
+const $=s=>document.querySelector(s);
+const cv=$('#c'), ctx=cv.getContext('2d');
+const VH=300, FLOOR=250;
+let scale=1, viewW=480, dpr=1;
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  const r=cv.getBoundingClientRect();
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+  scale=cv.height/VH; viewW=cv.width/scale;
+}
+window.addEventListener('resize',resize);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function setMsg(h){ $('#msg').innerHTML=h; }
+
+/* ======================= audio ======================= */
+let ac=null, sirenN=null, drone=null;
+function A(){ try{ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); }catch(e){} return ac; }
+function tone(f,d,v=.05,type='sine',f2){ const a=A(); if(!a) return; try{
+  const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.setValueAtTime(f,a.currentTime);
+  if(f2) o.frequency.exponentialRampToValueAtTime(f2,a.currentTime+d);
+  g.gain.setValueAtTime(v,a.currentTime); g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+d+.05);}catch(e){} }
+let nbuf=null;
+function noise(d,freq,v=.2,type='lowpass'){ const a=A(); if(!a) return; try{
+  if(!nbuf){ nbuf=a.createBuffer(1,a.sampleRate*2,a.sampleRate); const ch=nbuf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=Math.random()*2-1; }
+  const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain();
+  s.buffer=nbuf; f.type=type; f.frequency.value=freq; g.gain.setValueAtTime(v,a.currentTime); g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(0,Math.random()); s.stop(a.currentTime+d+.05);}catch(e){} }
+const sBang=()=>{ noise(.25,180,.5); tone(55,.3,.15,'sine',35); };
+const sKnock=()=>{ [0,180,360].forEach(t=>setTimeout(()=>{noise(.08,400,.35); tone(120,.08,.1);},t)); };
+const sSlam=()=>{ noise(.4,250,.6); tone(45,.5,.2,'sine',30); };
+const sScream=()=>{ for(let i=0;i<4;i++) setTimeout(()=>tone(rand(700,1000),1.1,.035,'sawtooth',rand(200,320)),i*250); };
+const sChime=()=>[660,550,440].forEach((f,i)=>setTimeout(()=>tone(f,.3,.05),i*260));
+const sGood=()=>[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.25,.05,'triangle'),i*120));
+const sSteps=()=>{ for(let i=0;i<6;i++) setTimeout(()=>{noise(.06,300,.3);},i*260); };
+const sGrowl=()=>{ tone(90,1.2,.1,'sawtooth',40); noise(1,200,.15); };
+const sHammer=()=>{ tone(900,.06,.08,'square'); setTimeout(()=>tone(850,.06,.08,'square'),140); };
+const sHiss=()=>{ noise(.6,600,.25); tone(140,.6,.08,'sawtooth',60); };
+const sStatic=()=>noise(.3,1800,.12,'bandpass');
+const sSlide=()=>noise(.5,1200,.12,'bandpass');
+function siren(on){ const a=A(); if(!a) return; try{
+  if(on&&!sirenN){ const o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();
+    o.type='sawtooth'; o.frequency.value=700; l.frequency.value=.6; lg.gain.value=250; g.gain.value=.03;
+    l.connect(lg); lg.connect(o.frequency); o.connect(g); g.connect(a.destination); o.start(); l.start(); sirenN={o,l,g}; }
+  else if(!on&&sirenN){ const n=sirenN; n.g.gain.setTargetAtTime(0,a.currentTime,.3); setTimeout(()=>{try{n.o.stop();n.l.stop();}catch(e){}},1200); sirenN=null; }
+}catch(e){} }
+function setDrone(v){ const a=A(); if(!a) return; try{
+  if(!drone){ const o=a.createOscillator(),o2=a.createOscillator(),g=a.createGain(); o.type='sawtooth'; o.frequency.value=48; o2.type='sine'; o2.frequency.value=51;
+    const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=200; o.connect(f); o2.connect(f); f.connect(g); g.connect(a.destination); g.gain.value=0; o.start(); o2.start(); drone={g}; }
+  drone.g.gain.setTargetAtTime(v,a.currentTime,.5);
+}catch(e){} }
+function buzz(p){ try{ navigator.vibrate&&navigator.vibrate(p);}catch(e){} }
+
+/* ======================= input ======================= */
+const keys={l:false,r:false,s:false}; let usePressed=false;
+function hold(id,k){ const b=$(id);
+  const on=e=>{e.preventDefault(); A(); keys[k]=true; b.classList.add('on');};
+  const off=()=>{keys[k]=false; b.classList.remove('on');};
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+}
+hold('#left','l'); hold('#right','r'); hold('#sprint','s');
+$('#use').addEventListener('pointerdown',e=>{e.preventDefault(); A(); usePressed=true;});
+window.addEventListener('keydown',e=>{
+  if(['ArrowLeft','a','A'].includes(e.key)) keys.l=true;
+  if(['ArrowRight','d','D'].includes(e.key)) keys.r=true;
+  if(e.key==='Shift') keys.s=true;
+  if(['e','E',' '].includes(e.key)){ if(!e.repeat) usePressed=true; e.preventDefault(); }
+  A();
+});
+window.addEventListener('keyup',e=>{
+  if(['ArrowLeft','a','A'].includes(e.key)) keys.l=false;
+  if(['ArrowRight','d','D'].includes(e.key)) keys.r=false;
+  if(e.key==='Shift') keys.s=false;
+});
+
+/* ======================= drawing helpers ======================= */
+function line(x1,y1,x2,y2){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+function rect(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+function glowEyes(x,y,r=2.2,a=1,gap=4){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle='#fff'; ctx.shadowColor='#fff'; ctx.shadowBlur=10;
+  ctx.beginPath(); ctx.ellipse(x-gap,y,r*1.3,r,0,0,7); ctx.ellipse(x+gap,y,r*1.3,r,0,0,7); ctx.fill(); ctx.restore();
+}
+function stick(x,y,o={}){
+  if(o.monster){ const r={...o,monster:false,eyes:false}; stick(x,y,{...r,color:'rgba(110,110,150,.35)',lw:6.5,cap:null}); stick(x,y,{...r,color:'#050507',eyes:true}); return; }
+  const c=o.color||'#fff', d=o.dir||1, w=o.walk||0, mv=o.moving?1:0;
+  ctx.save(); ctx.translate(x,y); ctx.globalAlpha=o.alpha??1;
+  ctx.strokeStyle=c; ctx.lineWidth=o.lw||3; ctx.lineCap='round'; ctx.lineJoin='round';
+  if(o.sit){
+    line(0,-24,0,-50); line(0,-24,13*d,-24); line(13*d,-24,13*d,0); line(0,-24,9*d,-24); line(9*d,-24,8*d,0);
+    line(0,-46,8*d,-32); line(0,-46,4*d,-30);
+    ctx.beginPath(); ctx.arc(0,-59,8.5,0,7); ctx.stroke();
+    if(o.cap){ ctx.fillStyle=o.cap; ctx.beginPath(); ctx.arc(0,-61,9,Math.PI,0); ctx.fill(); ctx.fillRect(d>0?0:-14,-62,14,3); }
+    if(o.phone){ ctx.fillStyle=o.phone; ctx.shadowColor=o.phone; ctx.shadowBlur=8; ctx.fillRect(8*d-2,-38,5,7); }
+    ctx.restore(); return;
+  }
+  if(o.lie){
+    ctx.rotate(-Math.PI/2*d); line(0,-30,0,-55); line(0,-30,-6,0); line(0,-30,6,0); line(0,-51,10,-40);
+    ctx.beginPath(); ctx.arc(0,-65,9,0,7); ctx.stroke(); ctx.restore(); return;
+  }
+  const a=o.struggle?Math.sin(o.t*13)*.6:Math.sin(w)*0.55*mv, L=30, hipY=-30;
+  line(0,hipY,Math.sin(a)*L,hipY+Math.cos(a)*L);
+  line(0,hipY,Math.sin(-a)*L,hipY+Math.cos(-a)*L);
+  line(0,hipY,0,-55);
+  const sh=-51, AL=24;
+  if(o.struggle){ const s1=Math.sin(o.t*11), s2=Math.sin(o.t*11+2); line(0,sh,-14+s1*5,sh-16+s1*8); line(-14+s1*5,sh-16+s1*8,-10+s1*9,sh-34+s1*6); line(0,sh,14-s2*5,sh-16+s2*8); line(14-s2*5,sh-16+s2*8,10-s2*9,sh-34+s2*6); }
+  else if(o.wave){ const wa=Math.sin(o.t*10)*.4; line(0,sh,-8*d,sh+20); line(0,sh,Math.sin(2.6+wa)*AL*d,sh+Math.cos(2.6+wa)*AL); }
+  else if(o.knock){ const k=Math.sin(o.t*14)>0?4:0; line(0,sh,(18+k)*d,sh-6); line(0,sh,-4*d,sh+22); }
+  else { line(0,sh,Math.sin(-a*.9)*AL*d-2*d,sh+Math.cos(a*.9)*AL); line(0,sh,Math.sin(a*.9)*AL*d+2*d,sh+Math.cos(a*.9)*AL); }
+  ctx.beginPath(); ctx.arc(0,-65,9,0,7); ctx.stroke();
+  if(o.cap){ ctx.fillStyle=o.cap; ctx.beginPath(); ctx.arc(0,-67,9.5,Math.PI,0); ctx.fill(); ctx.fillRect(d>0?0:-15,-68,15,3); }
+  if(o.vest){ ctx.strokeStyle=o.vest; ctx.lineWidth=5; line(0,-52,0,-34); }
+  if(o.helmet){ ctx.fillStyle=o.helmet; ctx.beginPath(); ctx.arc(0,-67,11,Math.PI,0); ctx.fill(); }
+  if(o.phone){ ctx.fillStyle=o.phone; ctx.shadowColor=o.phone; ctx.shadowBlur=8; ctx.fillRect(13*d-2,-44,5,7); ctx.shadowBlur=0; }
+  if(o.eyes) glowEyes(3*d,-64,1.5,1,3.2);
+  ctx.restore();
+}
+function mutant(x,y,t,s=1,a=1,reach=null){
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.globalAlpha=a; ctx.lineCap='round';
+  const sw=Math.sin(t*2.2+x*.07)*4;
+  for(const pass of [0,1]){
+    ctx.strokeStyle=pass?'#030304':'rgba(110,110,150,.28)'; ctx.fillStyle=ctx.strokeStyle;
+    const k=pass?0:2.5;
+    ctx.lineWidth=5+k; line(-5,-70,-11+sw*.4,0); line(5,-70,11-sw*.4,0);
+    ctx.beginPath(); ctx.moveTo(-9-k,-70); ctx.lineTo(-7-k,-128); ctx.lineTo(7+k,-128); ctx.lineTo(9+k,-70); ctx.closePath(); ctx.fill();
+    ctx.lineWidth=4+k; line(-7,-124,-20+sw,-56);
+    if(reach){ const rx=(reach.x-x)/s, ry=(reach.y-y)/s, ex=(7+rx)/2+6, ey=(-124+ry)/2+14; line(7,-124,ex,ey); line(ex,ey,rx,ry); for(let f=-1;f<=1;f++) line(rx,ry,rx+4+f*2,ry+7+Math.abs(f)); } else line(7,-124,20-sw,-56);
+    ctx.beginPath(); ctx.ellipse(sw*.3,-143,9+k,15+k,0,0,7); ctx.fill();
+  }
+  ctx.restore();
+  glowEyes(x+sw*.3*s,y-146*s,2.2*s,a,4*s);
+}
+
+/* ======================= state ======================= */
+let G=null, P=null, cam=0, last=0, bubbles=[];
+function say(who,text,dur=3){ bubbles=bubbles.filter(b=>b.who!==who); bubbles.push({who,text,t:dur}); }
+function moveNPC(n,tx,sp,dt){ const dx=tx-n.x; if(Math.abs(dx)>3){ n.x+=Math.sign(dx)*Math.min(Math.abs(dx),sp*dt); n.dir=Math.sign(dx); n.walk+=dt*sp*.09; n.moving=true; } else n.moving=false; }
+function overlay(html){ const o=$('#overlay'); o.innerHTML=html; o.hidden=false; }
+function hideOverlay(){ $('#overlay').hidden=true; }
+
+/* dialog in the message box: pauses the game */
+function dialog(html,opts){
+  G.paused=true; $('#controls').classList.add('locked'); keys.l=keys.r=false;
+  const m=$('#msg'); m.innerHTML=html+'<div class="opts"></div>';
+  const box=m.querySelector('.opts');
+  opts.forEach(o=>{ if(o.hide) return; const b=document.createElement('button'); b.innerHTML=o.t; if(o.cls) b.className=o.cls;
+    b.onclick=()=>{ tone(500,.04,.03); o.f(); }; box.appendChild(b); });
+}
+function closeDialog(html){ G.paused=false; $('#controls').classList.remove('locked'); if(html!==undefined) setMsg(html); }
+
+function title(){
+  G={phase:'title',t:0};
+  overlay(`<div class="eyes">• •</div><h2>DON'T STEP OUT</h2><p>A normal ride on the metro... until the lights turn red.</p>
+    <p>Survive <b>30 days</b> inside the train. Something outside can copy any voice.</p>
+    <div class="row"><button id="go">▶ Start</button></div><p class="keys">Sound on 🔊</p>`);
+  $('#go').onclick=()=>{ A(); hideOverlay(); startTrain(); };
+  setMsg('<span class="dim">Press Start.</span>');
+}
+
+/* ======================= INTRO: the ride ======================= */
+const DOORS=[350,750,1150];
+const LADDER=640, SLEEP=580, CABIN=1362, MAXSEAT=470;
+function startTrain(){
+  hideOverlay(); siren(false); setDrone(0); closeDialog();
+  G={battery:64,cs:null,infected:false,phase:'train',sub:'normal',t:0,st:0,worldW:1400,speed:1,scroll:0,red:false,shake:0,doorOpen:0,eyes:[],flash:0,paused:false};
+  P={x:520,dir:1,walk:0,moving:false,speed:140};
+  G.friend={x:470,dir:1,walk:0};
+  G.pass=[];
+  const seatsX=[90,160,230,440,600,680,840,920,1000,1070,1240];
+  [0,1,2,4,5,6,7,8,9,10].forEach((si,i)=>G.pass.push({x:seatsX[si],dir:Math.random()<.5?1:-1,walk:0,state:'sit',alpha:1,delay:i*.6+rand(0,.3),color:pick(['#c9c9c9','#b0b8c8','#d8c8b0','#c0d0c0']),phone:Math.random()<.6}));
+  bubbles=[];
+  setMsg('<b>Monday, 08:14.</b> You and your friend <b>Max</b> are riding Line 3 to school. Just a normal morning.<br><span class="dim">Walk with ◀ ▶. Press USE near people or things.</span>');
+}
+function trainObjects(){
+  const list=[];
+  list.push({x:G.friend.x,label:'Talk to Max',act:()=>{
+    if(G.sub==='normal') say(G.friend,pick(['Did you do the maths homework?','This train is SO slow today.','Look at that guy sleeping 😂','Football after school?']));
+    else if(G.sub==='exodus'||G.sub==='intercom') say(G.friend,"The driver said STAY. We're staying!");
+    else say(G.friend,pick(['What ARE those things?!','Stay close to me!']));
+  }});
+  G.pass.forEach(p=>{ if(p.state!=='gone'&&p.alpha>.5) list.push({x:p.x,label:G.sub==='exodus'?'"Don\'t go out!"':'Talk',act:()=>{
+    if(G.sub==='exodus') say(p,pick(["I'm not dying in this train!","Out of my way, kid!","We have to get OUT!","The driver doesn't know anything!"]),2.5);
+    else if(G.sub==='normal') say(p,pick(['Mm.','Not before my coffee.','...','Nice day, huh?']),2);
+    else say(p,pick(['What is happening?!','NUCLEAR ATTACK?!','Oh no oh no...']),2);
+  }}); });
+  return list;
+}
+function updateTrain(dt){
+  G.t+=dt; G.st+=dt; G.scroll+=G.speed*dt*700;
+  if(G.shake>0) G.shake-=dt; if(G.flash>0) G.flash-=dt;
+  const fx=P.x-45*P.dir;
+  if(Math.abs(G.friend.x-fx)>40) moveNPC(G.friend,fx,120,dt); else { G.friend.moving=false; G.friend.dir=P.x>G.friend.x?1:-1; }
+
+  if(G.sub==='normal' && G.st>12){
+    G.sub='alarm'; G.st=0; G.red=true; G.shake=1.5; siren(true); buzz([300,100,300,100,600]);
+    G.pass.forEach(p=>p.phone=true);
+    setMsg('<span class="red">⚠ The lights turn RED! Every phone in the train screams at once:<br>"WARNING: NUCLEAR ATTACK!!!"</span>');
+  }
+  if(G.sub==='alarm'){ G.speed=Math.max(0,G.speed-dt*.45); if(G.st>4.2){ G.speed=0; G.shake=.8; sBang(); G.sub='intercom'; G.st=0; siren(false); sChime();
+      setMsg('📢 <b>DRIVER (on the speaker):</b> "This is your driver! <span class="red">DO NOT STEP OUT OF THE TRAIN!</span> Stay inside! I repeat: DO NOT STEP OUT!"'); } }
+  if(G.sub==='intercom' && G.st>5){
+    G.sub='exodus'; G.st=0; noise(.8,500,.15);
+    setMsg('A big man yells <b>"We need to get OUT!"</b> and forces the doors open. Almost <b>everyone</b> pushes out into the dark tunnel...<br><span class="dim">Max grabs your arm: "Don\'t. The driver said stay."</span>');
+    say(G.friend,"Don't go! The driver said stay!",3);
+  }
+  if(['exodus','screams','eyes'].includes(G.sub)) G.doorOpen=Math.min(1,G.doorOpen+dt*1.5);
+  if(G.sub==='exodus'){
+    let all=true;
+    G.pass.forEach(p=>{
+      if(p.state==='gone') return; all=false;
+      if(G.st<p.delay) return;
+      const door=DOORS.reduce((a,b)=>Math.abs(b-p.x)<Math.abs(a-p.x)?b:a);
+      if(p.state==='sit') p.state='walk';
+      if(p.state==='walk'){ moveNPC(p,door,110,dt); if(!p.moving) p.state='exit'; }
+      if(p.state==='exit'){ p.alpha-=dt*1.4; if(p.alpha<=0) p.state='gone'; }
+    });
+    if(all && G.st>3){ G.sub='screams'; G.st=0; }
+  }
+  if(G.sub==='screams' && G.st>1.5 && !G.screamed){ G.screamed=true; sScream(); G.flash=.25; G.shake=.4;
+    setMsg('Everyone stepped out. Only you and Max are left... and the driver, locked in his cabin.<br>It\'s quiet... then — <span class="red">SCREAMS</span> from deep in the tunnel. Then silence.'); }
+  if(G.sub==='screams' && G.st>5){ G.sub='eyes'; G.st=0; setDrone(.06); setMsg('Something is outside. Lots of somethings. Tall, black shapes with <span class="red">glowing white eyes</span>... coming towards the open doors!'); }
+  if(G.sub==='eyes'){ if(G.eyes.length<120 && Math.random()<dt*35) G.eyes.push({x:rand(0,1400),y:rand(75,200),b:rand(0,6),a:0}); }
+  G.eyes.forEach(e=>e.a=Math.min(1,e.a+dt));
+  if(G.sub==='eyes' && G.st>3.5){ G.sub='closing'; G.st=0; }
+  if(G.sub==='closing'){
+    G.doorOpen=Math.max(0,G.doorOpen-dt*2.5);
+    if(G.doorOpen===0 && !G.slammed){ G.slammed=true; sSlam(); G.shake=.6;
+      setMsg('<b>SLAM!</b> The doors shut — the driver closed them from his cabin, just in time.<br>Shadows press against the windows. Long fingers scrape the glass... but <b>they can\'t get in.</b>'); }
+    if(G.st>4.5 && !G.alerted){ G.alerted=true; buzz([200,100,200]); tone(880,.2,.05); setTimeout(()=>tone(880,.2,.05),300);
+      dialog('📱 <span class="red">EMERGENCY ALERT</span><br><b>"Creatures are in the tunnels. THEY CAN COPY HUMAN VOICES and say clever things.<br>They CANNOT open doors or windows. They CANNOT climb ladders.<br>Stay where you are. Rescue teams will reach you in 30 days."</b>',
+        [{t:'Day 1 begins →',cls:'go',f:()=>startDays()}]); }
+  }
+}
+
+/* ======================= 30 DAYS ======================= */
+const BAGS_X=[75,190,260,420,700,830,990,1060,1180,1240];
+const BAG_LOOT=[[2,1],[1,2],[0,0],[2,2],[1,1],[2,1],[0,1],[2,2],[1,2],[2,2]];
+const WINDOWS=[120,520,920,1320], BACK_WINDOWS=[150,450,750];
+const GANG_F=24, GANG_B=876, SILENT_X=400, FUSE_X=800, BACK_W=900;
+
+const VIS={
+  2:{real:false,door:750,
+    intro:'"Hello?? It\'s me — the man with the coffee! I sat across from you! Please, let me in, it\'s so cold out here!"',
+    win:'Silence. Then: <b>"The window? It\'s stuck, I tried. Just open the door, please, quickly!"</b>',
+    lad:'<b>"A ladder? I... hurt my leg. I can\'t climb. Please, just the door."</b>',
+    q:'You ask what he was drinking. <b>"A cappuccino. Extra foam. Medium. Now let me IN."</b><br>...That\'s right. But they\'re smart.',
+    cam:'A tall black shape. Glowing white eyes. It\'s holding its hand up to its mouth, making the voice.',
+    bye:'The voice keeps begging. Then it stops. Something scrapes slowly down the door.'},
+  8:{real:true,door:350,name:'Lina',gift:[3,3],
+    intro:'"Hello? Is anyone in there? My name is Lina, I hid in a maintenance tunnel. Please, I\'m out of water!"',
+    win:'<i>Scrrrk...</i> The top of the window slides open a few centimetres! Thin fingers wave through the gap. <b>"See? I\'m real! Please!"</b>',
+    lad:'<i>Clang, clang, clang...</i> Footsteps on the roof! Then a knock on the roof hatch above you. <b>"I\'m up here!"</b>',
+    q:'<b>"Ask me anything! I study biology... I like cats... please!"</b><br>Nice answer. But a smart answer doesn\'t prove anything.',
+    cam:'A girl in a dirty hoodie, hugging herself, looking around nervously. A real person.',
+    bye:'<b>"Please..."</b> Footsteps walk away into the dark. You never hear her again.'},
+  11:{real:false,door:1150,
+    intro:'"Sweetheart? It\'s <b>Mom</b>! I came all the way down here to find you. Open the door, honey. Let\'s go home."',
+    maxSays:'How would your mom get down here...?',
+    win:'<b>"Mom\'s hands are full, honey. You open it."</b>',
+    lad:'<b>"Don\'t be silly, Mom can\'t climb ladders. Open the door. Now. NOW."</b> Her voice cracks into something... not quite human.',
+    q:'You ask what\'s for dinner on Mondays. <b>"Spaghetti, like always."</b><br>It knows. Maybe it heard you talking on the first day...',
+    cam:'Not your mom. A tall shadow, pressed against the door, smiling with no mouth.',
+    bye:'<b>"Sweetheart... sweetheart... sweeeeeetheart..."</b> The voice slowly gets deeper and deeper.'},
+  14:{real:false,door:750,
+    intro:'"Good evening. I am a scientist. I know you think I am one of them. Ask me anything — I can PROVE I am human."',
+    win:'<b>"An interesting test. Unfortunately the window mechanism is damaged on this side. The logical choice is the door."</b>',
+    lad:'<b>"Statistically, ladders are more dangerous than doors. Be rational. Open the door."</b>',
+    q:'<b>"Speed of light: 299,792 kilometres per second. Your train: Line 3. Your cap: blue."</b><br>...How does it know your cap is blue?!',
+    cam:'A mutant. Its head is tilted, listening to you.',
+    bye:'<b>"You will open eventually. Everyone does."</b>'},
+  17:{real:true,door:1150,name:'Jonas',gift:[3,3],
+    intro:'"Hello in there! Old Jonas here. I\'ve been hiding in a ticket booth for two weeks. I\'ve got food to share, if you\'ll have me."',
+    win:'<i>Creeeak.</i> The window slides open and a wrinkly hand pokes through, holding a chocolate bar. <b>"Peace offering?"</b>',
+    lad:'Slow, careful steps up the ladder... a groan... then a knock on the roof hatch. <b>"Not bad for 78, eh?"</b>',
+    q:'<b>"Ask away! I drove a tram for forty years, you know."</b><br>He sounds nice. But so do they.',
+    cam:'An old man with a walking stick and a shopping bag. He waves at the camera. Real!',
+    bye:'<b>"Alright... I understand. Stay safe, kids."</b> Slow footsteps fade away.'},
+  20:{real:false,door:350,
+    intro:'"Hey! It\'s me, <b>MAX</b>! I sneaked out to look for food. Let me back in, quick!"',
+    maxSays:'...But I\'m RIGHT HERE?!',
+    win:'<b>"The window? Come on, it\'s ME, Max! Just open the door, bro!"</b>',
+    lad:'<b>"Bro, you know I hate ladders. DOOR."</b>',
+    q:'You ask Max\'s favourite football team. The voice answers correctly. The real Max goes pale.',
+    cam:'A mutant, wearing a green cap it found somewhere. Just like Max\'s.',
+    bye:'<b>"Bro... broooo... brooooooooo..."</b>'},
+  23:{real:false,spider:true,door:750,
+    intro:'"<b>THIS IS THE RESCUE TEAM!</b> Open the doors, we\'re getting you out of here!"',
+    maxSays:'Wait... it\'s only Day 23. They said 30 days.',
+    win:'<i>Scrrrk...</i> The window slides open. Long, thin, black fingers curl through the gap. <b>"See? We opened it. Now open the door."</b>',
+    lad:'<i>Tik-tik-tik-tik-tik...</i> Something climbs up the side of the train FAST. Way too fast. A knock on the roof hatch. <b>"On the roof. Open up."</b>',
+    q:'You ask for their team number. <b>"Team 7, Central District."</b> Sounds official. Maybe too official.',
+    cam:'<span class="red">A SPIDER MUTANT</span> hanging on the door, eight thin legs spread out, its hand by its mouth making the voice.',
+    bye:'<b>"OPEN... THE... DOOR..."</b> Then <i>tik-tik-tik-tik</i>, legs scuttling across the roof.'},
+  26:{real:false,spider:true,door:1150,
+    intro:'"I\'m a nurse! I heard someone might be hurt in there. Let me in and I\'ll take care of you."',
+    win:'The window slides open. Black spidery fingers wave through. <b>"There. Happy, sweetie? Now the door."</b>',
+    lad:'<i>Tik-tik-tik-tik...</i> It\'s on the roof in two seconds. <b>"I\'m by the hatch, sweetie."</b>',
+    q:'You ask what a nurse does with a fever. <b>"Fluids, rest, paracetamol."</b> A perfect answer. Too perfect?',
+    cam:'<span class="red">A SPIDER MUTANT</span>, clinging upside-down above the door.',
+    bye:'You hear it sigh. Then it starts humming your favourite song.'},
+  30:{real:true,door:750,name:'Rescue team',rescue:true,gift:[0,0],
+    intro:'"This is the rescue team. It\'s Day 30. We\'re checking every train. Is anyone alive in there?"',
+    win:'The window slides open and a bright flashlight shines in. A gloved hand gives a thumbs up. <b>"We\'re real."</b>',
+    lad:'Heavy boots climb the ladder. Then a knock on the roof hatch: <b>"Rescue team, on the roof. Ready when you are."</b>',
+    q:'<b>"Ask anything you want, kid. Bet you\'ve learned not to trust voices."</b>',
+    cam:'People in yellow suits with helmets and huge floodlights. The shadows are running from the light. REAL!',
+    bye:'<b>"We\'ll wait right here. Take your time."</b>'}
+};
+
+const DAY_LINES=[
+  'Another day in the train. The emergency lights hum.',
+  'You wake up on a hard seat. Max is drawing on the fogged-up window.',
+  'Eyes outside. Always eyes outside. You try not to look.',
+  'Something tapped on the glass all night. Tap. Tap. Tap.',
+  'You and Max play rock-paper-scissors. Max wins 47 times.',
+  'It\'s cold today. You wear two jackets from the bags people left.'
+];
+
+/* ---------- helpers ---------- */
+function threat(car,x,secs,kind,msg,loseMsg){
+  G.threat={car,x,t:secs,max:secs,kind,loseMsg}; noise(.6,900,.3,'bandpass'); sGrowl(); buzz([200,80,200]); G.shake=.4;
+  let where;
+  if(car!==G.car) where=car==='back'?'⬅️ <b>LEFT</b>, through the door into the last carriage!':'➡️ <b>RIGHT</b>, back to the front carriage!';
+  else where=Math.abs(x-P.x)<40?'⬆️ <b>RIGHT HERE!</b>':(x<P.x?'⬅️ It\'s to your <b>LEFT</b>!':'➡️ It\'s to your <b>RIGHT</b>!');
+  setMsg(msg+'<br>'+where+' <span class="dim">Hold 🏃 RUN!</span>');
+}
+function needLocks(){ return G.spiders && (WINDOWS.some(w=>!G.locks[w])||!G.locks.hatch); }
+function sleepBlock(){
+  if(G.day===30) return 'Sleep?! The rescue team could come any second!';
+  const g=dayGoal(); if(g) return "Can't sleep yet: "+g;
+  return null;
+}
+function dayFeeds(extra={}){
+  const f=[{name:'CAM 1 · TUNNEL',kind:'tunnel',...extra},{name:'CAM 2 · TRAIN SIDE',kind:'side',...extra},{name:'CAM 3 · ROOF',kind:'roof',...extra}];
+  return f;
+}
+function watchCams(feeds,after){
+  G.camMode={feeds,i:0};
+  const show=()=>{ const f=G.camMode.feeds[G.camMode.i];
+    dialog(`📹 <b>${f.name}</b><br>${f.text||''}`,[
+      {t:'Next camera ▶',hide:G.camMode.feeds.length<2,f:()=>{ G.camMode.i=(G.camMode.i+1)%G.camMode.feeds.length; tone(1500,.03,.03); show(); }},
+      {t:'Stop watching',cls:'go',f:()=>{ G.camMode=null; closeDialog(); if(after) after(); }}
+    ]); };
+  show();
+}
+function switchCar(c){
+  noise(.4,700,.2); G.car=c; P.x=c==='back'?GANG_B-30:GANG_F+30; P.dir=c==='back'?-1:1;
+  if(G.ev.onEnter) G.ev.onEnter(c);
+  else setMsg(c==='back'?'🚃 You step through to the <b>last carriage</b>. It\'s darker in here. Colder.':'You\'re back in the front carriage with Max.');
+}
+
+
+/* ---------- daily goals: can't sleep until you survive or find something ---------- */
+const SURVIVE='Survive the day... something is coming';
+const FINDS=[
+  {car:'back',x:700,text:'Under a seat you find a lunchbox someone forgot.',loot:[1,0]},
+  {car:'front',x:300,text:'Behind the door panel: a bottle of water!',loot:[0,1]},
+  {car:'back',x:250,text:'In the luggage rack: a bag of crisps and a juice box.',loot:[1,1]},
+  {car:'front',x:1100,text:'Stuffed between two seats: a squashed sandwich. Still good!',loot:[1,0]},
+  {car:'back',x:520,text:'Taped under a seat: someone\'s secret snack stash!',loot:[2,0]},
+  {car:'front',x:870,text:'A forgotten backpack with a water bottle inside.',loot:[0,2]}
+];
+const GOALS={
+  1:ev=>G.bags.filter(b=>b).length<3?'Search at least 3 bags 🎒':null,
+  3:ev=>({there:'Check the last carriage 🚃',seen:'Go back to Max...',left:'Check the last carriage again 🚃'})[ev.state]||null,
+  4:ev=>ev.answered?null:'Find the ringing phone 📱',
+  5:ev=>G.driverIn?null:'Get the driver to open his cabin 🚪',
+  6:ev=>G.driverIn?(ev.watched?null:'Watch the cameras in the cabin 📹'):'FIND',
+  7:ev=>ev.looked?null:'Look around the last carriage 🚃',
+  9:ev=>ev.got?null:'Catch the dripping water (last carriage) 💧',
+  10:ev=>!ev.started?SURVIVE:null,
+  12:ev=>G.driverIn?(ev.watched?null:'Watch the cameras 📹'):'FIND',
+  13:ev=>!ev.got?'Find a present for Max (last carriage) 🎁':(!ev.given?'Give Max his present 🎁':null),
+  15:ev=>!ev.started?SURVIVE:(G.driverIn&&!ev.watched?'Check the roof camera 📹':null),
+  16:ev=>!ev.revealed?SURVIVE:(ev.needCams?'Watch the cameras — NOW! 📹':null),
+  18:ev=>!ev.fired?SURVIVE:null, 19:ev=>!ev.fired?SURVIVE:null, 25:ev=>!ev.fired?SURVIVE:null, 29:ev=>!ev.fired?SURVIVE:null,
+  21:ev=>!ev.fired?SURVIVE:(G.driverIn&&!ev.watched?'Watch the cameras 📹':null),
+  22:ev=>G.driverIn?(ev.watched?null:'Watch the tunnel camera 📹'):(!ev.seen?SURVIVE:null),
+  24:ev=>ev.got?null:'Find the radio (last carriage) 📻',
+  27:ev=>ev.s<2?SURVIVE:null,
+  28:ev=>ev.knocked?null:'Survive the silence...',
+  30:ev=>'Wait for the rescue team...'
+};
+function dayGoal(){
+  if(G.threat) return 'STOP THE SPIDER! ✊';
+  if(G.dark) return 'Fix the lights (fuse box, last carriage) ⚡';
+  if(G.visit && !G.visit.done && G.day!==30) return G.visit.started?'Answer the door 🚪':SURVIVE;
+  if(G.ev.needCams) return 'Watch the cameras — NOW! 📹';
+  if(G.find && !G.find.got) return 'Find something useful 🔍 ('+(G.find.car==='back'?'last carriage':'this carriage')+')';
+  if(needLocks()) return 'Lock all 4 windows + the roof hatch 🔒';
+  const g=GOALS[G.day]; const r=g?g(G.ev):null;
+  if(r==='FIND') return null;
+  return r;
+}
+
+/* ---------- daily events: something happens EVERY day ---------- */
+const EV={
+  1:{start(){ return '<br><span class="dim">Search the bags people left 🎒 · The door on the far LEFT leads to the <b>last carriage</b> · Sleep on the seat to end the day.</span>'; }},
+  3:{state:'there',
+    start(){ say(G.friend,'I thought I saw someone in the last carriage...',4); return '<br>Max whispers: <b>"I thought EVERYONE stepped out... but I saw someone in the last carriage."</b>'; },
+    onEnter(c){
+      if(c==='back'&&this.state==='there'){ this.state='seen'; setMsg('🚃 A man is sitting alone in the last carriage. Head down. Not moving. <b>Completely silent.</b>'); }
+      else if(c==='back'&&this.state==='left'){ this.state='gone'; G.silentGone=true; sGrowl(); setMsg('🚃 The seat is <span class="red">empty</span>. He\'s gone.<br>Every door and window is still shut and locked. Where did he go?'); }
+      else if(c==='front'&&this.state==='seen'){ this.state='left'; setMsg('You go back to Max. "Who was that?" he asks. You don\'t know.<br><span class="dim">Maybe go back and check on him...</span>'); }
+      else setMsg(c==='back'?'🚃 The last carriage. Dark and cold.':'Back in the front carriage.');
+    },
+    backObjects(){ return this.state==='seen'?[{x:SILENT_X,label:'Talk to the man',act:()=>{ say(this.man,'...',2.5); setMsg('"Hello? Are you okay?"<br>He doesn\'t answer. He doesn\'t look up. You can hear him breathing... very... slowly.'); }}]:[]; },
+    man:{x:SILENT_X},
+    drawInside(c){ if(c==='back'&&this.state==='seen') stick(SILENT_X,FLOOR,{color:'#888',sit:true,dir:-1}); }
+  },
+  4:{answered:false,rt:0,
+    start(){ return '<br><span class="red">📱 Ring ring...</span> A phone is ringing somewhere in the train!'; },
+    update(dt){ if(this.answered) return; this.rt-=dt; if(this.rt<=0){ this.rt=2; tone(1320,.15,.04,'square'); setTimeout(()=>tone(1320,.15,.04,'square'),220); } },
+    objects(){ return this.answered?[]:[{x:900,label:'Answer the ringing phone 📱',act:()=>{ this.answered=true; sStatic();
+      dialog('You pick up a phone someone left on a seat. Static... then a voice:<br><br><b>"...don\'t... step... out..."</b><br><br>The voice sounds exactly like <span class="red">YOU</span>. The line goes dead.',[{t:'Put the phone down',f:()=>{ say(G.friend,'Why did it sound like you?!',3); closeDialog('Max stares at you. Neither of you says anything for a long time.'); }}]); }}]; },
+    drawInside(c,t){ if(c==='front'&&!this.answered){ ctx.save(); ctx.fillStyle=Math.sin(t*12)>0?'#9fd0ff':'#335'; ctx.shadowColor='#9fd0ff'; ctx.shadowBlur=10; ctx.fillRect(895,FLOOR-36,8,12); ctx.restore(); } }
+  },
+  5:{start(){ return G.driverIn?'':'<br>A soft knock comes from the <b>driver\'s cabin</b> at the front of the train. Somebody is in there.'; }},
+  6:{watched:false,
+    start(){ if(G.driverIn){ say(G.driver,'Kid! Come look at the cameras.',4); return '<br>Henk waves you over: <b>"Come look at the security cameras!"</b> <span class="dim">(USE at his cabin)</span>'; }
+      return '<br>You press your face to the window. Hundreds of mutants stand around the train... but <b>none of them are on the roof</b>. They can\'t climb.'; },
+    onCams(){ if(this.watched) return; this.watched=true; say(G.driver,'See? Not ONE on the roof. They can\'t climb.',4); setMsg('Henk taps the screen: <b>"Hundreds of them. But not ONE on the roof. They can\'t climb, kid. We\'re safe in here."</b>'); }
+  },
+  7:{looked:false,
+    start(){ return G.silentGone?'<br>You keep thinking about the silent man in the last carriage...':'<br>Max: <b>"Something\'s different in the last carriage. Go look."</b>'; },
+    backObjects(){ return [{x:SILENT_X,label:this.looked?'The hat 🎩':'Look at the hat 🎩',act:()=>{ this.looked=true; sGrowl();
+      setMsg('On his seat lies the silent man\'s <b>hat</b>. And on the window next to it, scratched into the glass from the <b>OUTSIDE</b>:<br><span class="red">"IT\'S QUIET WHEN THEY LISTEN"</span>'); }}]; },
+    drawInside(c){ if(c!=='back') return; ctx.fillStyle='#222'; ctx.fillRect(SILENT_X-12,FLOOR-36,24,5); ctx.fillRect(SILENT_X-7,FLOOR-46,14,10); },
+    drawOutside(c){ if(c!=='back') return; ctx.save(); ctx.strokeStyle='rgba(220,220,220,.7)'; ctx.font='bold 9px system-ui'; ctx.fillStyle='rgba(230,230,230,.75)'; ctx.fillText("IT'S QUIET WHEN",398,105); ctx.fillText('THEY LISTEN',408,118); ctx.restore(); }
+  },
+  9:{got:false,
+    start(){ return '<br><i>Drip... drip... drip...</i> Water is dripping from a pipe somewhere in the <b>last carriage</b>!'; },
+    backObjects(){ return this.got?[]:[{x:600,label:'Catch the drips 💧',act:()=>{ this.got=true; G.water+=2; sGood(); setMsg('You put an empty bottle under the leaking pipe and wait. <span class="good">+2 💧 water</span>'); }}]; },
+    drawInside(c,t){ if(c!=='back'||this.got) return; const y=40+((t*90)%200); rect(598,y,4,7,'#5bb8ff'); rect(590,FLOOR-3,20,3,'#5bb8ff'); }
+  },
+  10:{started:false,
+    start(){ return ''; },
+    update(){ if(!this.started&&G.dayT>4){ this.started=true; G.dark=true; sSlam(); setDrone(.11); say(G.friend,'THE LIGHTS!!',2);
+      setMsg('<span class="dim">(Tip: 📱 → 🔦 Light)</span> <span class="red">CLICK.</span> All the lights go OUT. The eyes outside seem to get closer...<br>'+(G.driverIn?'Henk: <b>"The fuse box is in the last carriage! Go flip it!"</b>':'Max: <b>"There\'s a fuse box in the last carriage!"</b>')); } },
+    block(){ return this.started?null:'Something feels wrong today... wait a moment.'; }
+  },
+  12:{start(){ if(G.driverIn){ say(G.driver,'Ha! Come watch this one, kid.',3); return '<br>Henk is laughing at the cameras. <b>"Come watch this!"</b>'; } return '<br>Through the window you see a mutant try to climb the side of the train. It slides back down. Again. And again.'; },
+    onCams(){ this.watched=true; setMsg('On the side camera, a mutant tries to climb the train... and slides down. Again and again. Henk: <b>"Told you. They can\'t climb."</b>'); }
+  },
+  13:{given:false,got:false,
+    start(){ say(G.friend,"It's my birthday today...",4); return '<br>Max says quietly: <b>"It\'s my birthday today."</b> Maybe there\'s something in the last carriage you can give him?'; },
+    backObjects(){ return (this.got)?[]:[{x:200,label:'Pick up the toy car 🚗',act:()=>{ this.got=true; G.hasToy=true; tone(800,.1,.05); setMsg('You find a little toy car under a seat. Perfect present.'); }}]; },
+    drawInside(c){ if(c==='back'&&!this.got){ rect(192,FLOOR-8,16,6,'#e33'); ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(196,FLOOR-1,2.5,0,7); ctx.arc(205,FLOOR-1,2.5,0,7); ctx.fill(); } }
+  },
+  15:{started:false,
+    start(){ return ''; },
+    update(){ if(!this.started&&G.dayT>5){ this.started=true; for(let i=0;i<8;i++) setTimeout(()=>noise(.12,2500,.15,'highpass'),i*180);
+      say(G.friend,'Is something... on the ROOF?!',3);
+      setMsg('<i>Scratch... scratch... scratch...</i> Something is scratching <span class="red">on the ROOF</span>.<br>'+(G.driverIn?'Henk: <b>"Impossible. They can\'t climb. Check the cameras."</b>':'But they can\'t climb... can they?')); } },
+    onCams(){ this.watched=true; setMsg('The roof camera shows... nothing. Just strange <b>scratch marks</b> on the metal. Henk goes quiet.'); }
+  },
+  16:{revealed:false,
+    start(){ return ''; },
+    update(){ if(this.revealed||G.dayT<3) return; this.revealed=true; sScream();
+      if(G.driverIn){ say(G.driver,'KIDS! THE CAMERAS! NOW!',4); setMsg('Henk screams: <span class="red">"KIDS! COME LOOK AT THE CAMERAS! NOW!"</span>'); this.needCams=true; }
+      else { this.show(); } },
+    needCams:false,
+    onCams(){ if(this.needCams){ this.needCams=false; this.show(); } },
+    show(){ G.spiders=true; G.spiderPass=6; setDrone(.1);
+      dialog('Something new comes out of the dark. <span class="red">THREE different monsters</span> — not like the others. <b>Stronger.</b> They have <b>spider legs</b> and <b>spider hands</b>.<br><br>One of them crawls straight up the side of the train. Then onto the ROOF.<br><br><span class="red">THESE THREE CAN CLIMB. THESE THREE CAN OPEN WINDOWS.</span>',
+        [{t:'Lock everything!',cls:'go',f:()=>{ say(G.friend,"The window test doesn't work anymore!",4);
+          closeDialog('🔒 <b>Lock all 4 windows and bolt the roof hatch</b> before night!<br><span class="dim">Remember: the window and ladder tests don\'t prove anything now. Spiders can do both.'+(G.driverIn?' Use the <b>door camera</b> in Henk\'s cabin instead!':'')+'</span>'); }}]); },
+    block(){ return this.revealed?null:'Something feels wrong today... wait a moment.'; },
+    drawOutside(c,t){ if(c==='front'&&G.spiderPass>0){ G.spiderPass-=1/60; spider(((t*120)%1500)-50,150,t,1.3); } }
+  },
+  17:{start(){ return '<br><span class="dim">Spiders can open windows now. Think before you trust any test...</span>'; }},
+  18:{fired:false,
+    start(){ return '<br>Quiet day. Too quiet.'; },
+    update(){ if(!this.fired&&G.dayT>5){ this.fired=true; const w=pick([520,920]); G.locks[w]=false;
+      threat('front',w,7,'window','<span class="red">SNAP!</span> A window lock breaks! A spider hand is sliding the window open — <b>SLAM IT SHUT!</b>','A spider mutant opened the window and crawled inside.'); } },
+    block(){ return this.fired?null:'Something feels wrong today... wait a moment.'; }
+  },
+  19:{fired:false,
+    start(){ return ''; },
+    update(){ if(!this.fired&&G.dayT>4){ this.fired=true;
+      threat('back',450,11,'window','<span class="red">SCREEEECH!</span> A window is opening in the <b>LAST CARRIAGE</b>! Nobody locked those! RUN and slam it shut!','A spider mutant got in through the last carriage window.'); } },
+    block(){ return this.fired?null:'Something feels wrong today... wait a moment.'; }
+  },
+  21:{fired:false,
+    start(){ if(G.driverIn){ say(G.driver,"They're on the ceiling now...",3); return '<br>Henk is staring at the cameras: <b>"They\'re crawling on the tunnel ceiling now. They\'re learning."</b>'; } return '<br>Through the window you see them: three spider mutants, crawling upside-down along the tunnel ceiling.'; },
+    onCams(){ this.watched=true; setMsg('Three spider mutants crawl upside-down on the tunnel ceiling, right above the train.'); },
+    update(){ if(!this.fired&&G.dayT>8){ this.fired=true; G.locks.hatch=false;
+      threat('front',LADDER,7,'hatch','<span class="red">CLANG! CLANG!</span> Something is ripping the bolt off the <b>ROOF HATCH</b>! Climb up and HOLD IT SHUT!','A spider mutant pulled the roof hatch open and dropped inside.'); } },
+    block(){ return this.fired?null:'Something feels wrong today... wait a moment.'; }
+  },
+  22:{seen:false,
+    start(){ if(G.driverIn){ say(G.driver,'Kid... you need to see this.',3); return '<br>Henk, pale: <b>"Kid. Look at the tunnel camera."</b>'; } this.window=true; return ''; },
+    feedsExtra:{silent:true},
+    onCams(){ this.watched=true; setMsg('On the tunnel camera, among all the eyes... the <b>silent man</b> from the last carriage. No glowing eyes. He\'s just standing there, staring right into the camera.<br>Next frame — he\'s gone.'); },
+    update(){ if(this.window&&!this.seen&&G.dayT>5){ this.seen=true; this.showT=4; sGrowl(); setMsg('Outside the window... the <b>silent man</b>. Staring at you. No glowing eyes. You blink — and he\'s gone.'); } if(this.showT>0) this.showT-=1/60; },
+    drawOutside(c){ if(c==='front'&&this.showT>0) stick(920,175,{color:'#888',dir:-1}); }
+  },
+  24:{got:false,
+    start(){ if(G.driverIn){ this.got=true; G.food+=3; sStatic(); setTimeout(sGood,500); return '<br>📻 Henk\'s radio crackles: <b>"...all survivors... rescue teams reach Line 3 on DAY 30... hold on..."</b><br>Henk opens his secret snack drawer to celebrate. <span class="good">+3 🥫</span>'; }
+      return '<br>A crackling sound from the last carriage... a radio?'; },
+    backObjects(){ return this.got?[]:[{x:300,label:'Pick up the radio 📻',act:()=>{ this.got=true; G.food+=2; sStatic(); setMsg('📻 <b>"...rescue teams reach Line 3 on DAY 30..."</b> And under the radio: two cans of soup. <span class="good">+2 🥫</span>'); }}]; }
+  },
+  25:{fired:false,
+    start(){ return ''; },
+    update(){ if(!this.fired&&G.dayT>6){ this.fired=true; const w=pick([120,1320]); G.locks[w]=false;
+      threat('front',w,7,'window','<span class="red">CRACK!</span> A spider is prying a window open! SLAM IT!','A spider mutant pried the window open and crawled inside.'); } },
+    block(){ return this.fired?null:'Something feels wrong today... wait a moment.'; }
+  },
+  27:{s:0,
+    start(){ return ''; },
+    update(){
+      if(this.s===0&&G.dayT>4){ this.s=1; G.dark=true; sSlam(); setDrone(.12); setMsg('<span class="red">CLICK.</span> The lights go out AGAIN. The fuse box is in the last carriage...'); }
+      if(this.s===1&&G.dayT>7){ this.s=2; G.locks[120]=false; threat('front',120,9,'window','<span class="red">In the dark, a window slides open!</span> Spider fingers! SLAM IT!','In the darkness, a spider mutant slipped through the window.'); }
+    },
+    block(){ return this.s>=2?null:'Something feels wrong today... wait a moment.'; }
+  },
+  28:{knocked:false,
+    start(){ G.eyes=[]; G.eyesB=[]; setDrone(0); say(G.friend,'Where... did they all go?',4); return '<br><b>Silence.</b> For the first time, there are <b>no eyes</b> outside. Not one. Max: <b>"Where did they all go?"</b>'; },
+    noEyes:true,
+    update(){ if(!this.knocked&&G.dayT>12){ this.knocked=true; noise(.1,400,.5); say(G.friend,"Don't. Open. It.",3); setMsg('One single <b>KNOCK</b>. On the roof hatch. Right above you.<br>Then nothing. <span class="dim">(It\'s quiet when they listen...)</span>'); } }
+  },
+  29:{fired:false,
+    start(){ setDrone(.08); return '<br>The eyes are back. More than ever. Tomorrow is Day 30.'; },
+    update(){ if(!this.fired&&G.dayT>5){ this.fired=true; G.locks.hatch=false;
+      threat('front',LADDER,7,'hatch','<span class="red">The roof hatch is being RIPPED open!</span> HOLD IT!','The last night... a spider mutant tore the roof hatch open.'); } },
+    block(){ return this.fired?null:'Something feels wrong today... wait a moment.'; }
+  },
+  30:{start(){ return '<br><b>Day 30.</b> Today is the day the rescue should come. <span class="dim">But remember — spiders can open windows and climb...</span>'; }}
+};
+
+/* ---------- day flow ---------- */
+function startDays(){
+  closeDialog();
+  Object.assign(G,{phase:'days',sub:'days',day:1,food:2,water:2,hp:100,driverIn:false,survivors:[],bags:BAGS_X.map(()=>false),
+    visit:null,saved:0,knockT:0,dayT:0,sleeping:0,end:null,endT:0,red:false,shake:0,doorOpen:0,speed:0,window:null,
+    driver:{x:1300,dir:-1,walk:0},car:'front',locks:{},spiders:false,hasToy:false,threat:null,dark:false,camMode:null,silentGone:false,lostReal:0,
+    eyesB:Array.from({length:40},()=>({x:rand(0,900),y:rand(75,200),b:rand(0,6),a:1}))});
+  G.friend.x=MAXSEAT;
+  startDay();
+}
+function snapshot(){ return JSON.stringify({day:G.day,food:G.food,water:G.water,hp:G.hp,driverIn:G.driverIn,survivors:G.survivors,bags:G.bags,saved:G.saved,locks:G.locks,spiders:G.spiders,hasToy:G.hasToy,silentGone:G.silentGone,lostReal:G.lostReal,battery:G.battery,infected:!!G.infected}); }
+function startDay(){
+  G.snap=snapshot();
+  G.dayT=0; G.knockT=0; G.flashlight=false; G.window=null; G.windowSpider=false; G.flash=0; G.car='front'; G.threat=null; G.dark=false; G.camMode=null; G.spiderPass=0;
+  const v=VIS[G.day]; G.visit=v?{...v,tested:{},proven:false,done:false,started:false}:null;
+  const base=EV[G.day]||{}; G.ev=Object.assign(Object.create(base),JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(base).filter(([k,val])=>typeof val!=='function')))));
+  P.x=SLEEP; P.dir=1; G.friend.x=MAXSEAT;
+  if(G.eyesB.length<40&&!G.ev.noEyes) G.eyesB=Array.from({length:40},()=>({x:rand(0,900),y:rand(75,200),b:rand(0,6),a:0}));
+  if(G.spiders && G.day>16) setDrone(.08); else if(G.day>1) setDrone(.06);
+  const extra=G.ev.start?G.ev.start():'';
+  const gf=GOALS[G.day]; const needFind=(gf&&gf(G.ev)==='FIND')||(!gf&&!G.visit);
+  G.find=needFind?{...FINDS[G.day%FINDS.length],got:false}:null;
+  setMsg(`<b>☀️ Day ${G.day} of 30.</b> ${G.day===1?'You survived the first night.':pick(DAY_LINES)}${extra}`);
+}
+function dayObjects(){
+  const L=[], ev=G.ev;
+  if(G.car==='back'){
+    L.push({x:GANG_B,label:'Back to front carriage 🚪',act:()=>switchCar('front')});
+    if(G.dark) L.push({x:FUSE_X,label:'Flip the fuse box ⚡',act:()=>{ G.dark=false; tone(200,.2,.1,'square'); sChime(); setDrone(G.spiders?.08:.06); setMsg('⚡ <b>CLUNK.</b> The lights flicker back on. Phew.'); }});
+    if(ev.backObjects) L.push(...ev.backObjects());
+    if(G.find&&!G.find.got&&G.find.car==='back') L.push(findObj());
+    if(G.threat&&G.threat.car==='back') L.push(threatObj());
+    return L;
+  }
+  L.push({x:GANG_F,label:'Go to the last carriage 🚃',act:()=>switchCar('back')});
+  L.push({x:G.friend.x,label:(G.hasToy&&G.day===13&&!ev.given)?'Give Max the toy car 🎁':'Talk to Max',act:()=>{
+    if(G.hasToy&&G.day===13&&!ev.given){ ev.given=true; G.hasToy=false; sGood(); say(G.friend,'Best. Birthday. EVER. 😭',4); setMsg('Max smiles for the first time in days. <b>"Thanks. Seriously."</b>'); return; }
+    const lines=G.spiders?['The SPIDERS can open windows and climb. Tests don\'t work on them!','Use the door camera in Henk\'s cabin!','Keep every window locked!']:['They copy voices. But they can\'t open doors or windows!','And they can\'t climb ladders. That\'s how we test them.','Don\'t trust clever answers. Those things are smart.'];
+    if(G.day>=5&&!G.driverIn) lines.push('The driver! Go knock on his cabin!');
+    if(G.food<=1||G.water<=1) lines.push("We're running low... search the bags?");
+    say(G.friend,pick(lines),3.5);
+  }});
+  G.bags.forEach((done,i)=>{ if(!done) L.push({x:BAGS_X[i],label:'Search bag 🎒',act:()=>searchBag(i)}); });
+  const sb=sleepBlock();
+  L.push({x:SLEEP,label:sb?'Sleep 😴 (not now)':`Sleep 😴 (end Day ${G.day})`,act:()=>{ if(sb) return say(G.friend,sb,3); goSleep(); }});
+  if(G.spiders && !G.locks.hatch) L.push({x:LADDER,label:'Bolt the roof hatch 🔒',act:()=>{ G.locks.hatch=true; sHammer(); setMsg(needLocks()?'🔒 Hatch bolted.':'🔒 <b>Everything is locked.</b>'); }});
+  else L.push({x:LADDER,label:'Roof hatch 🪜',act:()=>say(G.friend,'Keep it shut! Only open it if someone real is up there.',2.5)});
+  if(G.spiders) WINDOWS.forEach(w=>{ if(!G.locks[w]) L.push({x:w,label:'Lock window 🔒',act:()=>{ G.locks[w]=true; sHammer(); setMsg(needLocks()?'🔒 Window locked.':'🔒 <b>Everything is locked.</b>'); }}); });
+  if(!G.driverIn) L.push({x:CABIN,label:'Knock on driver\'s cabin',act:knockCabin});
+  else {
+    L.push({x:CABIN,label:'Watch the cameras 📹',act:()=>watchCams(dayFeeds(ev.feedsExtra||{}),()=>ev.onCams&&ev.onCams())});
+    L.push({x:G.driver.x,label:'Talk to Henk',act:()=>say(G.driver,pick(G.spiders?['Three of them can climb now. Lock everything.','Only trust the cameras now, kid.']:['Henk\'s the name. 23 years driving this line.','Never trust a voice. Test it.','Good thing you didn\'t step out, kid.']),3)});
+  }
+  G.survivors.forEach(s=>L.push({x:s.x,label:'Talk to '+s.name,act:()=>say(s,s.name==='Lina'?pick(['Thank you for testing me. Smart.','I really missed people.']):pick(['Good kids. Very good kids.','Want some chocolate?']),2.5)}));
+  if(G.visit && G.visit.started && !G.visit.done) L.push({x:G.visit.door,label:'Answer the door 🚪',act:answerDoor});
+  if(ev.objects) L.push(...ev.objects());
+  if(G.find&&!G.find.got&&G.find.car==='front') L.push(findObj());
+  if(G.threat&&G.threat.car==='front') L.push(threatObj());
+  return L;
+}
+function findObj(){ const f=G.find; return {x:f.x,label:'Search here 🔍',act:()=>{ f.got=true; G.food+=f.loot[0]; G.water+=f.loot[1]; sGood();
+  setMsg('🔍 '+f.text+' <span class="good">'+(f.loot[0]?'+'+f.loot[0]+' 🥫 ':'')+(f.loot[1]?'+'+f.loot[1]+' 💧':'')+'</span><br><span class="dim">Now you can sleep.</span>'); }}; }
+function threatObj(){ const th=G.threat;
+  return {x:th.x,prio:1,label:th.kind==='hatch'?'HOLD THE HATCH! ✊':'SLAM THE WINDOW! ✊',act:()=>{
+    G.threat=null; sSlam(); G.shake=.4; sHiss();
+    if(th.kind==='hatch') G.locks.hatch=true; else if(th.car==='front') G.locks[th.x]=true;
+    say(G.friend,pick(['YES! Got it!','That was SO close!','Phew...']),2);
+    setMsg(th.kind==='hatch'?'You grab the hatch handle and pull with all your strength. <b>CLANG!</b> You slam the bolt back in. It shrieks and scuttles away across the roof. <i>Tik-tik-tik-tik...</i>':'You slam the window shut on its spidery fingers! It shrieks and scuttles away. You jam the lock tight.');
+  }};
+}
+function searchBag(i){
+  G.bags[i]=true; const [f,w]=BAG_LOOT[i]; G.food+=f; G.water+=w; tone(400,.08,.05);
+  if(!f&&!w) setMsg('🎒 You search the bag... only a scarf and a broken umbrella.');
+  else { sGood(); setMsg(`🎒 You search a bag someone left behind. <span class="good">${f?'+'+f+' 🥫 food ':''}${w?'+'+w+' 💧 water':''}</span>`); }
+}
+function knockCabin(){
+  sKnock();
+  if(G.day<5){ setMsg('You knock on the driver\'s cabin door... <b>No answer.</b> Just silence.'); return; }
+  const ask=(extra='')=>dialog(`${extra}🚪 A voice behind the cabin door: <b>"WHO'S THERE?! Those things copy voices! Say something only a REAL person would say!"</b>`,[
+    {t:'"It\'s me! The kid from the train! Please open up!"',f:()=>ask('<b>"Ha! That\'s EXACTLY what one of them would say."</b><br><br>')},
+    {t:'"The square root of 144 is 12 and the Earth goes around the Sun!"',f:()=>ask('<b>"They say clever things too! Last night one of them recited the whole train timetable. Not good enough!"</b><br><br>')},
+    {t:'"I\'ll open the little window on your door myself. THEY can\'t open windows!"',cls:'go',f:()=>{
+      sSlide(); G.window=CABIN;
+      dialog('You grab the handle of the small window in the cabin door and slide it open. A pair of tired eyes stares at you...<br><br><b>"You... you opened it. They can\'t do that. You\'re REAL!"</b>',[
+        {t:'Continue →',cls:'go',f:()=>{ G.driverIn=true; G.food+=12; G.water+=12; G.saved++; sGood(); G.window=null;
+          say(G.driver,'Smart kid. Get in here!',3);
+          closeDialog('🔓 The driver unlocks his cabin. His name is <b>Henk</b>. He has the train\'s emergency kit! <span class="good">+12 🥫 +12 💧</span><br>Henk: <b>"I\'ve got security cameras in here too. Come watch them any time."</b>'); }}]);
+    }},
+    {t:'Walk away',f:()=>closeDialog('You step back from the cabin door.')}
+  ]);
+  ask();
+}
+function answerDoor(){
+  const v=G.visit; sKnock();
+  if(v.maxSays) say(G.friend,v.maxSays,4);
+  const spiderWarn=()=>{ if(G.spiders) setTimeout(()=>say(G.friend,'WAIT! Spiders can do that now!!',4),300); };
+  const opts=()=>[
+    {t:'🚪 Open the door',cls:'danger',f:()=>openFor('door')},
+    {t:'📹 Check the door camera',hide:!G.driverIn,f:()=>watchCams([{name:'CAM 5 · DOOR',kind:'door',v,text:v.cam}],()=>show('You look away from the screen. The voice is still talking...'))},
+    {t:'🪟 "Open the window yourself!"',hide:v.tested.win,f:()=>{ v.tested.win=true; if(v.real||v.spider){ sSlide(); G.window=v.door; G.windowSpider=!!v.spider; } else sGrowl(); spiderWarn(); show(v.win); }},
+    {t:'🪜 "Climb the ladder to the roof hatch!"',hide:v.tested.lad,f:()=>{ v.tested.lad=true; if(v.real||v.spider){ sSteps(); v.onRoof=true; } else sGrowl(); spiderWarn(); show(v.lad); }},
+    {t:'❓ Ask a question',hide:v.tested.q,f:()=>{ v.tested.q=true; show(v.q); }},
+    {t:'✅ Open the roof hatch and let them in',cls:'go',hide:!v.onRoof,f:()=>openFor('hatch')},
+    {t:'🙈 Ignore it',f:()=>{ if(v.rescue) return closeDialog('<b>"We\'ll wait right here. Take your time."</b> <span class="dim">(Go back to the door when you\'re ready.)</span>'); v.done=true; G.window=null; closeDialog(v.bye); if(v.real) G.lostReal++; }}
+  ];
+  function show(text){ dialog(`<b>Through the door:</b> ${text}`,opts()); }
+  dialog(`✊ <b>KNOCK KNOCK KNOCK.</b> A voice outside the door:<br><b>${v.intro}</b>`,opts());
+}
+function openFor(how){
+  const v=G.visit; v.done=true; G.window=null;
+  if(!v.real){
+    sSlide(); G.doorOpen=0; G.end='mutant'; G.endT=0; G.endDoor=how==='hatch'?null:v.door; G.endHatch=how==='hatch'; G.endSpider=!!v.spider; sScream(); setDrone(.12);
+    G.loseMsg=v.spider?'It was a <b>SPIDER MUTANT</b>. Spiders CAN open windows and climb ladders, so those tests don\'t work on them anymore. Use the <b>door camera</b> in Henk\'s cabin!':'It copied a voice and you opened up. Remember: <b>test them first</b> — make them open a window or climb the ladder!';
+    closeDialog(`${how==='hatch'?'You open the roof hatch':'The door slides open'}... <span class="red">It's not a person.</span>`);
+    return;
+  }
+  if(v.rescue){ G.end='rescue'; G.endT=0; G.endDoor=v.door; sGood(); setDrone(0);
+    closeDialog('<span class="good">It\'s the real rescue team!</span> Floodlights pour into the train...'); return; }
+  sGood(); G.saved++; G.food+=v.gift[0]; G.water+=v.gift[1];
+  const seat=G.survivors.length?1100:880;
+  const s={name:v.name,x:how==='hatch'?LADDER:v.door,dir:-1,walk:0,seat,color:v.name==='Lina'?'#f7c4e0':'#e0d0a0'};
+  G.survivors.push(s);
+  say(s,v.name==='Lina'?'Thank you thank you thank you!':'Bless you, kids.',3);
+  closeDialog(`${how==='hatch'?'You climb the ladder and open the hatch. ':'You open the door just long enough. '}<b>${v.name}</b> slips inside — a real person! They share what they have. <span class="good">+${v.gift[0]} 🥫 +${v.gift[1]} 💧</span>`);
+}
+function goSleep(){
+  if(G.visit && G.visit.started && !G.visit.done){ G.visit.done=true; if(G.visit.real) G.lostReal++; }
+  G.sleeping=2.2; G.paused=true; $('#controls').classList.add('locked');
+  setMsg('😴 You lie down on the seat and close your eyes...');
+}
+function nightResult(){
+  const lines=[`<b>🌙 Night ${G.day}.</b>`];
+  let fed=true;
+  if(G.food>0){G.food--; lines.push('You share a little food. 🥫 −1');} else {G.hp-=20; fed=false; lines.push('<span class="red">No food. Your stomach hurts. −20 ❤️</span>');}
+  if(G.water>0){G.water--; lines.push('A few sips of water. 💧 −1');} else {G.hp-=25; fed=false; lines.push('<span class="red">No water! Your head pounds. −25 ❤️</span>');}
+  if(fed) G.hp=Math.min(100,G.hp+6);
+  if(G.infected){ G.hp-=10; lines.push('<span class="red">🦠 The infection burns. −10 ❤️</span>'); }
+  if(G.driverIn){ G.battery=Math.min(100,(G.battery??64)+35); }
+  lines.push(G.spiders?pick(['<i>Tik-tik-tik</i> on the roof all night.','A spider tested every window. All locked.','Something whispered your name through the vents.']):pick(['Whispers outside all night. Your name, over and over.','You dream about sunlight.','Max talks in his sleep: "Don\'t step out... don\'t step out..."','Quiet night.']));
+  G.paused=false; $('#controls').classList.remove('locked');
+  if(G.hp<=0){ G.hp=0; if(G.infected) return lose('🦠 The infection took over. Your eyes glow white... and you hear yourself say: <b>"Open the door, Max. It\'s me."</b>'); return lose('You ran out of food and water. Search every bag, and get the driver to open up on Day 5 — he has supplies!'); }
+  G.day++;
+  startDay();
+  setMsg(lines.join(' ')+'<br><br>'+$('#msg').innerHTML);
+}
+function updateDays(dt){
+  G.dayT+=dt; if(G.flash>0) G.flash-=dt; if(G.shake>0) G.shake-=dt;
+  if(!G.ev.noEyes){
+    if(Math.random()<dt*.6 && G.eyes.length<120) G.eyes.push({x:rand(0,1400),y:rand(75,200),b:rand(0,6),a:0});
+    if(Math.random()<dt*.6 && G.eyes.length>60) G.eyes.splice(Math.floor(Math.random()*G.eyes.length),1);
+  }
+  G.eyes.forEach(e=>e.a=Math.min(1,e.a+dt)); G.eyesB.forEach(e=>e.a=Math.min(1,e.a+dt));
+  if(G.flashlight&&!G.phoneOpen){ G.battery=Math.max(0,(G.battery??64)-dt*.5); if(G.battery<=0){ G.flashlight=false; say(G.friend,'Your phone died!',2); } }
+  if(G.sleeping>0){ G.sleeping-=dt; if(G.sleeping<=0){ G.sleeping=0; nightResult(); } return; }
+  if(G.end){ G.endT+=dt; G.doorOpen=Math.min(1,G.doorOpen+dt*1.2);
+    if(G.endT>(G.end==='rescue'?2.4:1.4) && !G.endShown){ G.endShown=true; if(G.end==='rescue') win(); else startCaught(G.endSpider?'spider':'mutant'); }
+    return; }
+  G.survivors.forEach(s=>moveNPC(s,s.seat,70,dt));
+  if(G.driverIn) moveNPC(G.driver,1300,80,dt);
+  if(G.paused) return;
+  if(G.visit && !G.visit.started && G.dayT>3){ G.visit.started=true; G.knockT=0; sKnock(); G.shake=.2;
+    const door=['back','middle','front'][DOORS.indexOf(G.visit.door)];
+    setMsg(`✊ <b>KNOCK KNOCK KNOCK!</b> Someone is knocking on the <b>${door} door</b>! Go and answer it — carefully.`); }
+  if(G.visit && G.visit.started && !G.visit.done){ G.knockT+=dt; if(G.knockT>3){ G.knockT=0; sKnock(); } }
+  if(G.ev.update) G.ev.update(dt);
+  if(G.threat){ G.threat.t-=dt; if(G.threat.t<=0){ G.loseMsg=G.threat.loseMsg+'<br>You have to be FAST — run there and press USE!'; G.threat=null; G.end='spider'; G.endT=0; G.endSpider=true; sScream(); } }
+}
+
+/* ======================= DRAWING ======================= */
+function spider(x,y,t,s=1,a=1,upside=false,reach=null){
+  // y = where the claws join the body. Hunched curved body, skull head, two thin bent arms, a fan of long claws.
+  const sw=Math.sin(t*2+x*.05)*3, k2=upside?-1:1;
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,upside?-s:s); ctx.globalAlpha=a; ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const pass of [0,1]){
+    const col=pass?'#05040a':'rgba(120,110,190,.35)', k=pass?0:2.2;
+    ctx.strokeStyle=col; ctx.fillStyle=col;
+    // claws fanning out from the bottom
+    for(let i=0;i<8;i++){
+      const ang=-1.15+i*(2.3/7), wig=Math.sin(t*8+i*1.3)*.09, len=42+(i%3)*8, w=3.2+k;
+      const sx=Math.sin(ang)*7, cx=Math.sin(ang)*len*.5, cy=-4, tx=Math.sin(ang+wig)*len, ty=36-Math.abs(ang)*7+k;
+      ctx.beginPath(); ctx.moveTo(sx-w,2); ctx.quadraticCurveTo(cx-w*.5,cy,tx,ty); ctx.quadraticCurveTo(cx+w*.5,cy+2,sx+w,2); ctx.closePath(); ctx.fill();
+    }
+    // curved hunched body
+    ctx.beginPath(); ctx.moveTo(-15-k,4);
+    ctx.quadraticCurveTo(-16-k,-36,8+sw,-52-k);
+    ctx.lineTo(17+sw+k,-46);
+    ctx.quadraticCurveTo(2+k,-30,13+k,4);
+    ctx.closePath(); ctx.fill();
+    // thin neck + skull head
+    ctx.lineWidth=3+k; ctx.beginPath(); ctx.moveTo(12+sw,-49); ctx.lineTo(22+sw,-60); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(26+sw,-65,7.5+k,8.5+k,.3,0,7); ctx.fill();
+    // arm raised up and back
+    ctx.lineWidth=3+k; const ra=Math.sin(t*3)*3;
+    ctx.beginPath(); ctx.moveTo(4+sw,-44); ctx.lineTo(-6+ra,-66); ctx.lineTo(-30+ra,-26); ctx.stroke();
+    // arm bent forward and down
+    if(reach){ const rx=(reach.x-x)/s, ry=(reach.y-y)/s*(upside?-1:1), ex=(12+sw+rx)/2+4, ey=(-32+ry)/2-10; ctx.beginPath(); ctx.moveTo(12+sw,-32); ctx.lineTo(ex,ey); ctx.lineTo(rx,ry); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.moveTo(12+sw,-32); ctx.lineTo(32+sw,-34); ctx.lineTo(31+sw-ra,-14); ctx.stroke(); }
+  }
+  ctx.restore();
+  glowEyes(x+(26+sw)*s,y-65*s*k2,2.2*s,a,4*s);
+}
+function spiderHand(x,yTop,t,len){
+  ctx.save(); ctx.lineCap='round';
+  for(const pass of [0,1]){ ctx.strokeStyle=pass?'#020203':'rgba(120,120,160,.35)'; ctx.lineWidth=pass?3:5;
+    for(let i=0;i<5;i++){ const bx=x-20+i*10, w=Math.sin(t*7+i)*4;
+      ctx.beginPath(); ctx.moveTo(bx,yTop); ctx.lineTo(bx+w,yTop+len*.5); ctx.lineTo(bx+w*2+(i-2)*4,yTop+len); ctx.stroke(); } }
+  ctx.restore();
+}
+function drawFront(t){
+  const W=G.worldW, days=G.phase!=='train';
+  rect(0,0,W,VH,'#07080b');
+  if(G.speed>0){ ctx.fillStyle='rgba(255,210,140,.9)'; for(let x=-(G.scroll%240);x<W;x+=240) ctx.fillRect(x,95,10,30); }
+  G.eyes.forEach(e=>{ const bl=(Math.sin(t*1.3+e.b*7)>.97)?.1:1; glowEyes(e.x,e.y,1.8,e.a*bl,3.5); });
+  if(days && G.ev && G.ev.drawOutside) G.ev.drawOutside('front',t);
+  if(days && G.visit && G.visit.started && !G.visit.done){
+    const d=G.visit.door; const g=ctx.createRadialGradient(d,120,5,d,120,45); g.addColorStop(0,'rgba(40,40,50,.95)'); g.addColorStop(1,'rgba(10,10,14,0)');
+    ctx.fillStyle=g; ctx.fillRect(d-50,65,100,120);
+  }
+  if(G.threat&&G.threat.car==='front'&&G.threat.kind==='window') spider(G.threat.x+10,190,t,1.3);
+  if(G.end==='mutant' && G.endDoor){ const d=G.endDoor; G.endSpider?spider(d+Math.min(60,G.endT*40),222,t,1.5):mutant(d+Math.min(60,G.endT*40),FLOOR,t,1.05,1); }
+  if(G.end==='rescue'){ const d=G.endDoor; ctx.fillStyle=`rgba(255,255,230,${Math.min(.9,G.endT*.5)})`; ctx.fillRect(d-50,65,100,FLOOR-65); }
+  // wall with holes
+  ctx.beginPath(); ctx.rect(0,30,W,FLOOR-30);
+  WINDOWS.forEach(w=>ctx.rect(w-60,75,120,75));
+  DOORS.forEach(d=>ctx.rect(d-50,65,100,FLOOR-65));
+  ctx.fillStyle=G.red?'#5a2a2e':(days?'#7d828c':'#c4c8d0'); ctx.fill('evenodd');
+  // window frames + locks
+  WINDOWS.forEach(w=>{ ctx.strokeStyle='#555'; ctx.lineWidth=3; ctx.strokeRect(w-60,75,120,75); line(w-60,95,w+60,95);
+    if(days&&G.spiders){ rect(w-6,148,12,9,G.locks[w]?'#3c3':'#c33'); }
+    if(G.threat&&G.threat.car==='front'&&G.threat.x===w){ spiderHand(w,95,t,40); ctx.strokeStyle=`rgba(255,40,40,${.6+.4*Math.sin(t*12)})`; ctx.lineWidth=5; ctx.strokeRect(w-60,75,120,75); }
+  });
+  // doors
+  DOORS.forEach(d=>{ const open=(G.end&&G.endDoor===d)?G.doorOpen:(days?0:G.doorOpen); const o=open*46;
+    const col=G.red?'#6b3036':(days?'#6b727e':'#a9b0bc');
+    rect(d-50-o,65,50,FLOOR-65,col); rect(d+o,65,50,FLOOR-65,col);
+    const winOpen=G.window===d?10:0;
+    rect(d-42-o,80+winOpen,34,60-winOpen,'#0a0c10'); rect(d+8+o,80,34,60,'#0a0c10');
+    if(winOpen){ if(G.windowSpider) spiderHand(d-25-o,74,t,22); else { ctx.strokeStyle='#f1d2b0'; ctx.lineWidth=3; ctx.lineCap='round'; for(let i=0;i<3;i++) line(d-34+i*6-o,74,d-34+i*6-o,84+Math.sin(t*8+i)*2); } }
+    ctx.strokeStyle='#333'; ctx.lineWidth=2; line(d-o,65,d-o,FLOOR); line(d+o,65,d+o,FLOOR);
+    if(days && G.visit && G.visit.started && !G.visit.done && G.visit.door===d && Math.sin(t*5)>0){ ctx.fillStyle='#ffd24a'; ctx.font='bold 16px system-ui'; ctx.fillText('!',d-3,58); }
+  });
+  // gangway to last carriage
+  rect(0,40,44,FLOOR-40,days?'#555b66':'#8a909c'); rect(8,70,28,40,'#0a0c10'); ctx.fillStyle='#fff'; ctx.font='bold 8px system-ui'; ctx.fillText('← LAST',6,62);
+  // ceiling + lights
+  rect(0,0,W,30,G.red?'#2a1012':(days?'#4a4f58':'#9aa0aa'));
+  const pulse=G.red?(.55+.45*Math.sin(t*8)):1;
+  for(let x=40;x<W;x+=160){ ctx.save(); ctx.fillStyle=G.red?`rgba(255,40,40,${pulse})`:(days?(G.dark?'#222':'#9fc4ff'):'#fffbe8'); if(!G.dark){ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=days?10:20;} ctx.fillRect(x,14,days?50:90,days?4:6); ctx.restore(); }
+  ctx.strokeStyle='#777'; ctx.lineWidth=3; line(44,48,W,48);
+  if(days){ ctx.strokeStyle='#9aa'; ctx.lineWidth=3; line(LADDER-12,FLOOR,LADDER-12,30); line(LADDER+12,FLOOR,LADDER+12,30); for(let y=FLOOR-20;y>35;y-=22) line(LADDER-12,y,LADDER+12,y);
+    const hatchCol=(G.threat&&G.threat.kind==='hatch')?(Math.sin(t*12)>0?'#f33':'#600'):(G.visit&&G.visit.onRoof&&!G.visit.done)?'#ffcc33':(G.spiders?(G.locks.hatch?'#3c3':'#c33'):'#555');
+    rect(LADDER-22,24,44,8,hatchCol);
+    if(G.threat&&G.threat.kind==='hatch') spiderHand(LADDER,30,t,45);
+    if(G.end==='mutant'&&G.endHatch) spider(LADDER,40+Math.min(120,G.endT*80),t,1.4,1,true);
+  }
+  [[60,280],[410,300],[810,300],[1210,120]].forEach(([x,w])=>{ rect(Math.max(x,46),FLOOR-30,w-(Math.max(x,46)-x),30,G.red?'#4a2026':'#3a5a9a'); rect(Math.max(x,46),FLOOR-48,w-(Math.max(x,46)-x),14,G.red?'#5a252c':'#4a6ab0'); });
+  rect(1385,30,15,FLOOR-30,'#555'); rect(1340,60,45,FLOOR-60,(days&&G.driverIn)?'#111':'#666');
+  if(days&&G.driverIn){ ctx.fillStyle='#1a3'; ctx.fillRect(1348,100,30,20); ctx.fillStyle='rgba(120,255,160,.6)'; for(let i=0;i<4;i++) ctx.fillRect(1350+(i%2)*14,102+Math.floor(i/2)*9,12,7); }
+  else rect(1350,90,25,18,G.window===CABIN?'#f1d2b0':'#222');
+  ctx.fillStyle='#fff'; ctx.font='bold 9px system-ui'; ctx.fillText('DRIVER',1342,55);
+  if(days) G.bags.forEach((done,i)=>{ const x=BAGS_X[i]; rect(x-9,FLOOR-14,18,14,done?'#444':'#8a5a2b'); if(!done){ ctx.strokeStyle='#5a3a1b'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,FLOOR-14,5,Math.PI,0); ctx.stroke(); } });
+  rect(0,FLOOR,W,VH-FLOOR,G.red?'#1e0d0f':(days?'#2b2e35':'#3b3f47'));
+  if(!days) G.pass.forEach(p=>{ if(p.state==='gone') return;
+    stick(p.x,FLOOR,{color:p.color,sit:p.state==='sit',dir:p.dir,walk:p.walk,moving:p.moving,alpha:p.alpha,phone:p.phone?(G.red?'#ff3030':'#9fd0ff'):null}); });
+  if(days){
+    if(G.ev && G.ev.drawInside) G.ev.drawInside('front',t);
+    if(G.driverIn) stick(G.driver.x,FLOOR,{color:'#ffd27a',vest:'#ff8a00',cap:'#223',dir:G.driver.dir,walk:G.driver.walk,moving:G.driver.moving});
+    G.survivors.forEach(s=>stick(s.x,FLOOR,{color:s.color,dir:s.dir,walk:s.walk,moving:s.moving,sit:!s.moving}));
+    stick(G.friend.x,FLOOR,{color:'#cfe',cap:'#3ad17a',dir:1,sit:true});
+    if(G.sleeping>0) stick(SLEEP-30,FLOOR-30,{color:'#fff',lie:true,dir:1});
+    else stick(P.x,FLOOR,{color:'#fff',cap:'#3a7bff',dir:P.dir,walk:P.walk,moving:P.moving,monster:G.infected});
+  } else {
+    stick(G.friend.x,FLOOR,{color:'#cfe',cap:'#3ad17a',dir:G.friend.dir,walk:G.friend.walk,moving:G.friend.moving});
+    stick(P.x,FLOOR,{color:'#fff',cap:'#3a7bff',dir:P.dir,walk:P.walk,moving:P.moving,phone:G.red&&G.sub==='alarm'?'#ff3030':null});
+  }
+  if(G.red){ ctx.fillStyle=`rgba(255,0,0,${.08+.07*Math.sin(t*8)})`; ctx.fillRect(0,0,W,VH); }
+}
+function drawBack(t){
+  const W=BACK_W;
+  rect(0,0,W,VH,'#050608');
+  G.eyesB.forEach(e=>{ const bl=(Math.sin(t*1.1+e.b*7)>.97)?.1:1; glowEyes(e.x,e.y,1.8,e.a*bl,3.5); });
+  if(G.ev.drawOutside) G.ev.drawOutside('back',t);
+  if(G.threat&&G.threat.car==='back') spider(G.threat.x+10,190,t,1.3);
+  ctx.beginPath(); ctx.rect(0,30,W,FLOOR-30); BACK_WINDOWS.forEach(w=>ctx.rect(w-60,75,120,75)); ctx.fillStyle='#5a5e66'; ctx.fill('evenodd');
+  BACK_WINDOWS.forEach(w=>{ ctx.strokeStyle='#444'; ctx.lineWidth=3; ctx.strokeRect(w-60,75,120,75); line(w-60,95,w+60,95);
+    if(G.threat&&G.threat.car==='back'&&G.threat.x===w){ spiderHand(w,95,t,40); ctx.strokeStyle=`rgba(255,40,40,${.6+.4*Math.sin(t*12)})`; ctx.lineWidth=5; ctx.strokeRect(w-60,75,120,75); } });
+  rect(0,0,W,30,'#2e3138');
+  const fl=G.dark?0:(Math.sin(t*17)>.85?.2:1);
+  for(let x=60;x<W;x+=200){ ctx.save(); ctx.globalAlpha=fl; ctx.fillStyle='#8fb0e0'; ctx.shadowColor='#8fb0e0'; ctx.shadowBlur=8; ctx.fillRect(x,14,40,4); ctx.restore(); }
+  [[30,240],[330,240],[630,200]].forEach(([x,w])=>{ rect(x,FLOOR-30,w,30,'#2e4a7a'); rect(x,FLOOR-48,w,14,'#38578e'); });
+  // fuse box
+  rect(FUSE_X-14,120,28,36,'#666'); rect(FUSE_X-10,124,20,8,G.dark?'#a00':'#2a2'); ctx.fillStyle='#ffd24a'; ctx.font='bold 10px system-ui'; ctx.fillText('⚡',FUSE_X-5,150);
+  // gangway back
+  rect(W-44,40,44,FLOOR-40,'#555b66'); rect(W-36,70,28,40,'#2a3550'); ctx.fillStyle='#fff'; ctx.font='bold 8px system-ui'; ctx.fillText('FRONT →',W-42,62);
+  rect(0,FLOOR,W,VH-FLOOR,'#222428');
+  if(G.ev.drawInside) G.ev.drawInside('back',t);
+  stick(P.x,FLOOR,{color:'#fff',cap:'#3a7bff',dir:P.dir,walk:P.walk,moving:P.moving,monster:G.infected});
+}
+
+/* ---------- camera feeds ---------- */
+function tunnelBg(W){ for(let x=0;x<W+200;x+=160){ ctx.strokeStyle='#1c221c'; ctx.lineWidth=12; ctx.beginPath(); ctx.arc(x,FLOOR,220,Math.PI,0); ctx.stroke(); } rect(0,FLOOR,W,VH-FLOOR,'#141814'); }
+const CAMDRAW={
+  tunnel(t,f){ const W=viewW; tunnelBg(W);
+    for(let i=0;i<70;i++){ glowEyes((i*73)%W,70+((i*41)%170),1.6,(Math.sin(t*1.2+i)>.95)?.2:.9,3); }
+    if(G.spiders&&G.day>=21) for(let i=0;i<3;i++) spider((W*(.2+.3*i)+Math.sin(t*.6+i)*40),30,t+i,1.1,1,true);
+    if(f.silent && Math.sin(t*1.7)>-.6) stick(W/2,FLOOR+5,{color:'#999',dir:1});
+  },
+  side(t,f){ const W=viewW; tunnelBg(W);
+    rect(20,108,W-40,124,'#4a4f55'); rect(20,102,W-40,8,'#5a5f66'); for(let x=50;x<W-60;x+=110) rect(x,128,70,40,'#0a0c0a');
+    for(let i=0;i<7;i++) mutant(40+i*(W-80)/6,FLOOR+12,t+i,.72);
+    if(!G.spiders){ const c=(t*.5)%1, up=c<.7?c/.7*70:70-(c-.7)/.3*70; mutant(W*.56,FLOOR+12-up,t*3,.72); }
+    else { spider(W*.3+Math.sin(t*.8)*50,96,t,1); spider(W*.68,190+Math.sin(t)*20,t+2,1); }
+  },
+  roof(t,f){ const W=viewW;
+    for(let x=0;x<W+200;x+=160){ ctx.strokeStyle='#1c221c'; ctx.lineWidth=12; ctx.beginPath(); ctx.arc(x,300,280,Math.PI,0); ctx.stroke(); }
+    rect(0,200,W,100,'#4d524d'); for(let x=10;x<W;x+=40) rect(x,206,3,3,'#333'); rect(W/2-24,212,48,14,'#333');
+    if(G.day===15&&!G.spiders){ ctx.strokeStyle='#aaa'; ctx.lineWidth=1.5; for(let i=0;i<5;i++) line(W*.3+i*6,215,W*.3+i*6+30,240); }
+    if(G.spiders) for(let i=0;i<3;i++) spider(((W*(.2+.3*i))+Math.sin(t*.7+i)*50),208,t+i,1.3);
+  },
+  door(t,f){ const W=viewW, v=f.v;
+    rect(0,0,W,VH,'#101410'); rect(W/2-70,50,140,FLOOR-50,'#4a4f55'); rect(W/2-55,70,110,60,'#0a0c0a'); rect(0,FLOOR,W,VH-FLOOR,'#141814');
+    for(let i=0;i<30;i++) glowEyes((i*97)%W,40+((i*53)%120),1.4,.6,3);
+    if(v.rescue){ for(let i=-1;i<=1;i++) stick(W/2+i*60,FLOOR+20,{color:'#ffcc00',helmet:'#ffcc00',vest:'#ff8800',dir:1}); ctx.fillStyle='rgba(255,255,220,.25)'; ctx.beginPath(); ctx.moveTo(W/2+70,FLOOR-40); ctx.lineTo(W,FLOOR-120); ctx.lineTo(W,FLOOR+40); ctx.fill(); }
+    else if(v.real) stick(W/2+90,FLOOR+20,{color:v.name==='Lina'?'#f7c4e0':'#e0d0a0',dir:-1,wave:true,t});
+    else if(v.spider) spider(W/2+10,195,t,1.9);
+    else mutant(W/2+85,FLOOR+20,t,1.1);
+  }
+};
+function drawCam(t){
+  const f=G.camMode.feeds[G.camMode.i];
+  ctx.setTransform(scale,0,0,scale,0,0);
+  rect(0,0,viewW,VH,'#0a0d0a');
+  ctx.save(); CAMDRAW[f.kind](t,f); ctx.restore();
+  ctx.fillStyle='rgba(40,255,120,.09)'; ctx.fillRect(0,0,viewW,VH);
+  ctx.fillStyle='rgba(0,0,0,.28)'; for(let y=0;y<VH;y+=3) ctx.fillRect(0,y,viewW,1);
+  ctx.fillStyle='rgba(255,255,255,.25)'; for(let i=0;i<80;i++) ctx.fillRect(Math.random()*viewW,Math.random()*VH,1.5,1.5);
+  const by=(t*40)%VH; ctx.fillStyle='rgba(255,255,255,.05)'; ctx.fillRect(0,by,viewW,14);
+  ctx.font='bold 12px monospace'; ctx.fillStyle='#bfffc8'; ctx.fillText(f.name,10,20); ctx.fillText(`DAY ${String(G.day).padStart(2,'0')}  0${Math.floor(t/60)%10}:${String(Math.floor(t)%60).padStart(2,'0')}`,10,VH-10);
+  if(Math.sin(t*4)>0){ ctx.fillStyle='#f33'; ctx.beginPath(); ctx.arc(viewW-48,16,5,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText('REC',viewW-38,20); }
+}
+
+function drawDaysHud(t){
+  ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(6,6,viewW-12,24);
+  ctx.font='bold 12px system-ui'; ctx.fillStyle='#ffd27a'; ctx.fillText(`DAY ${G.day} / 30`,14,22);
+  ctx.fillStyle=G.hp<40?'#ff6b6b':'#fff'; ctx.fillText(`❤️ ${G.hp}`,96,22);
+  ctx.fillStyle=G.food<=1?'#ff6b6b':'#fff'; ctx.fillText(`🥫 ${G.food}`,150,22);
+  ctx.fillStyle=G.water<=1?'#ff6b6b':'#fff'; ctx.fillText(`💧 ${G.water}`,198,22);
+  ctx.fillStyle='#fff'; ctx.fillText(`👥 ${2+G.survivors.length+(G.driverIn?1:0)}`,246,22);
+  if(G.infected){ ctx.fillStyle=Math.sin(t*3)>0?'#9f6':'#6c3'; ctx.fillText('🦠 INFECTED',viewW-96,47); }
+  const bw=Math.max(20,viewW-316), p=(G.day-1)/29; ctx.fillStyle='#333'; ctx.fillRect(300,15,bw,6); ctx.fillStyle='#ffd27a'; ctx.fillRect(300,15,bw*p,6);
+  { const g=G.sleeping?null:dayGoal(); const txt=g?('🎯 '+g):(G.day===30?'':'✅ Done! You can sleep now 😴');
+    if(txt){ ctx.font='bold 11px system-ui'; const w=ctx.measureText(txt).width+14; ctx.fillStyle=g?'rgba(60,40,0,.8)':'rgba(0,70,30,.8)'; ctx.fillRect(6,34,w,18); ctx.fillStyle=g?'#ffd27a':'#8f8'; ctx.fillText(txt,13,47); } }
+  if(G.car==='back'){ ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(6,56,118,18); ctx.fillStyle='#bbb'; ctx.font='bold 10px system-ui'; ctx.fillText('🚃 LAST CARRIAGE',12,69); }
+  if(G.threat){ const th=G.threat, k=th.t/th.max; ctx.fillStyle='rgba(120,0,0,.8)'; ctx.fillRect(viewW/2-90,VH-44,180,30); ctx.fillStyle='#fff'; ctx.font='bold 12px system-ui';
+    ctx.fillText(`⚠ ${th.kind==='hatch'?'ROOF HATCH':'WINDOW'}${th.car==='back'?' (LAST CARRIAGE)':''}`,viewW/2-82,VH-31); ctx.fillStyle='#400'; ctx.fillRect(viewW/2-82,VH-26,164,6); ctx.fillStyle='#f55'; ctx.fillRect(viewW/2-82,VH-26,164*k,6); }
+  if(G.sleeping>0){ const a=G.sleeping>1.1?(2.2-G.sleeping)/1.1:G.sleeping/1.1; ctx.fillStyle=`rgba(0,0,0,${clamp(a,0,1)})`; ctx.fillRect(0,0,viewW,VH);
+    ctx.fillStyle=`rgba(255,255,255,${clamp(a,0,1)})`; ctx.font='bold 22px system-ui'; ctx.fillText('🌙 Night...',viewW/2-55,VH/2); }
+  if(G.end==='rescue'){ ctx.fillStyle=`rgba(255,255,240,${clamp(G.endT/2.4,0,1)})`; ctx.fillRect(0,0,viewW,VH); }
+}
+function drawDark(){
+  if(!G.dark) return;
+  const R=G.flashlight?190:85; const px=P.x-cam, py=FLOOR-50, g=ctx.createRadialGradient(px,py,20,px,py,R);
+  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.95)'); ctx.fillStyle=g; ctx.fillRect(0,0,viewW,VH);
+  (G.car==='back'?G.eyesB:G.eyes).forEach((e,i)=>{ if(i%2) return; const x=e.x-cam; if(x>-10&&x<viewW+10) glowEyes(x,e.y,2.2,e.a,4.5); });
+}
+
+/* ======================= END SCREENS ======================= */
+function restoreDay(extra={}){
+  const s=JSON.parse(G.snap); Object.assign(G,s,{phase:'days',end:null,endT:0,endShown:false,doorOpen:0,paused:false,sleeping:0,endDoor:null,endHatch:false,cs:null},extra);
+  G.survivors.forEach(v=>{v.x=v.seat;}); $('#controls').classList.remove('locked'); closeDialog(); startDay();
+}
+function lose(why,fromDays){
+  if(G.phoneOpen) closePhone();
+  const inDays=fromDays??(G.phase==='days');
+  G.phase='dead'; siren(false); setDrone(0); closeDialog(); G.camMode=null;
+  overlay(`<div class="eyes">• • &nbsp; • • &nbsp; • •</div><h2>GAME OVER</h2><p>${why}</p>
+    <div class="row">${inDays?`<button id="retry">↻ Retry Day ${JSON.parse(G.snap).day}</button>`:''}<button class="${inDays?'sec':''}" id="restart">Start over</button></div>`);
+  if(inDays) $('#retry').onclick=()=>{ hideOverlay(); restoreDay(); };
+  $('#restart').onclick=()=>{ hideOverlay(); startTrain(); };
+}
+function win(){
+  G.phase='won'; setDrone(0);
+  overlay(`<h2>☀️ DAY 30 — YOU STEPPED OUT</h2><p>For the first time in 30 days, you step out of the train. Floodlights everywhere. The shadows — and the three spiders — shriek and flee from the light.</p>
+    <p>A rescue worker wraps a blanket around you and Max. <b>"You kids are the smartest survivors we've found. Nobody fooled you."</b></p>
+    <p class="dim">Survivors with you: ${1+(G.driverIn?1:0)+G.survivors.length} · Real people you let in: ${G.saved}${G.lostReal?` · Real people you left outside: ${G.lostReal}`:''}</p>
+    ${G.infected?'<p>🦠 A doctor looks at your glowing eyes. <b>"Infected? Don\'t worry, kid. We have a cure."</b></p>':''}
+    <p class="dim">The silent man was never found.</p>
+    <div class="row"><button id="again">↻ Play again</button></div>`);
+  $('#again').onclick=()=>{ hideOverlay(); startTrain(); };
+  setMsg('🏆 <b>You survived 30 days without stepping out!</b>');
+}
+
+/* ======================= main loop ======================= */
+function currentObjects(){
+  if(G.phase==='train') return trainObjects();
+  if(G.phase==='days' && !G.end && !G.sleeping) return dayObjects();
+  return [];
+}
+function worldWidth(){ return (G.phase!=='train'&&G.car==='back')?BACK_W:G.worldW; }
+function frame(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0); last=ts;
+  const t=ts/1000;
+  if(G && (G.phase==='train'||G.phase==='days')){
+    const dir=(keys.r?1:0)-(keys.l?1:0);
+    const frozen=G.paused||G.end||G.sleeping;
+    const spd=P.speed*(keys.s?2.1:1);
+    if(dir&&!frozen){ P.x=clamp(P.x+dir*spd*dt,20,worldWidth()-20); P.dir=dir; P.walk+=dt*spd*.09; P.moving=true; } else P.moving=false;
+    const near=frozen?null:currentObjects().filter(o=>o.label&&Math.abs(o.x-P.x)<40).sort((a,b)=>(Math.abs(a.x-P.x)-(a.prio||0)*100)-(Math.abs(b.x-P.x)-(b.prio||0)*100))[0];
+    G.near=near;
+    const ub=$('#use');
+    if(near){ ub.textContent=near.label; ub.classList.remove('idle'); } else { ub.textContent='USE'; ub.classList.add('idle'); }
+    if(usePressed && near) near.act();
+    usePressed=false;
+    if(G.phase==='train') updateTrain(dt); else updateDays(dt);
+  } else if(G && G.phase==='caught'){
+    const c=G.cs, ub=$('#use');
+    ub.textContent='USE'; ub.classList.add('idle');
+    usePressed=false; updateCaught(dt);
+  } else usePressed=false;
+  bubbles.forEach(b=>b.t-=dt); bubbles=bubbles.filter(b=>b.t>0);
+  render(t);
+  requestAnimationFrame(frame);
+}
+function render(t){
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  if(!G||G.phase==='title'){ ctx.setTransform(scale,0,0,scale,0,0); for(let i=0;i<14;i++) glowEyes(((i*97)%viewW),60+((i*53)%180),2,(Math.sin(t+i)+1)/2,4); return; }
+  if(!P) return;
+  if(G.cs&&(G.phase==='caught'||G.phase==='alive'||G.phase==='dead')){ drawCaught(t); return; }
+  if(G.camMode){ drawCam(t); return; }
+  const back=G.phase!=='train'&&G.car==='back';
+  cam=clamp(P.x-viewW*.45,0,Math.max(0,worldWidth()-viewW));
+  const sh=(G.shake>0)?(Math.random()-.5)*6:0;
+  ctx.setTransform(scale,0,0,scale,(-cam+sh)*scale,0);
+  if(back) drawBack(t); else drawFront(t);
+  if(G.near){ ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='bold 14px system-ui'; ctx.fillText('▼',G.near.x-6,FLOOR-98+Math.sin(t*6)*2); }
+  const man=G.ev&&G.ev.man; bubbles.forEach(b=>{ if(back&&b.who!==man) return; if(!back&&man&&b.who===man) return;
+    const x=b.who.x, y=FLOOR-108; ctx.font='bold 11px system-ui'; const w=Math.min(220,ctx.measureText(b.text).width+14);
+    const bx=clamp(x-w/2,cam+4,cam+viewW-w-4);
+    ctx.globalAlpha=Math.min(1,b.t*3); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.roundRect?ctx.roundRect(bx,y-20,w,22,7):ctx.rect(bx,y-20,w,22); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-5,y+2); ctx.lineTo(x+5,y+2); ctx.lineTo(x,y+9); ctx.fill();
+    ctx.fillStyle='#111'; ctx.fillText(b.text,bx+7,y-5,w-12); ctx.globalAlpha=1; });
+  ctx.setTransform(scale,0,0,scale,0,0);
+  if(G.phase!=='train'&&G.find&&!G.find.got&&G.find.car===G.car&&!G.camMode){ const fx=G.find.x-cam, a=(Math.sin(t*3)+1)/2;
+    ctx.save(); ctx.globalAlpha=.3+a*.6; ctx.fillStyle='#fff6b0'; ctx.shadowColor='#fff6b0'; ctx.shadowBlur=10; ctx.font='bold 13px system-ui'; ctx.fillText('✦',fx-5,FLOOR-20-a*4); ctx.restore(); }
+  if(G.phase!=='train'){ ctx.fillStyle='rgba(0,0,30,.28)'; ctx.fillRect(0,0,viewW,VH); drawDark(); drawDaysHud(t); }
+  if(G.phase==='days'&&G.threat&&!G.camMode) drawThreatArrow(t);
+  if(G.flash>0){ ctx.fillStyle=`rgba(255,255,255,${G.flash*2})`; ctx.fillRect(0,0,viewW,VH); }
+}
+function drawThreatArrow(t){
+  const th=G.threat; let side=0, label='';
+  if(th.car!==G.car){ side=G.car==='front'?-1:1; label=th.car==='back'?'LAST CARRIAGE':'FRONT CARRIAGE'; }
+  else { const sx=th.x-cam; if(sx<10) side=-1; else if(sx>viewW-10) side=1; label=th.kind==='hatch'?'HATCH':'WINDOW'; }
+  const pulse=.6+.4*Math.sin(t*10);
+  ctx.save(); ctx.globalAlpha=pulse; ctx.fillStyle='#ff3030'; ctx.font='bold 12px system-ui';
+  if(side!==0){
+    const x=side<0?14:viewW-14, y=VH/2;
+    ctx.beginPath(); ctx.moveTo(x+side*10,y); ctx.lineTo(x-side*10,y-16); ctx.lineTo(x-side*10,y+16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.textAlign=side<0?'left':'right'; ctx.fillText('⚠ '+label,side<0?30:viewW-30,y+4);
+  } else {
+    const x=th.x-cam, y=th.kind==='hatch'?60:68;
+    ctx.beginPath(); ctx.moveTo(x,y+14); ctx.lineTo(x-10,y); ctx.lineTo(x+10,y); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+/* ======================= CAUGHT → THE BOSS ======================= */
+const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+const lerp=(a,b,k)=>a+(b-a)*k;
+function startCaught(kind){
+  if(G.phoneOpen) closePhone();
+  closeDialog(); G.threat=null; G.camMode=null;
+  G.cs={t:0,stage:'grab',kind,lastChomp:-1};
+  G.phase='caught'; setDrone(.13); sScream(); buzz([400,100,400]);
+  $('#controls').classList.add('locked');
+  setMsg('<span class="red">IT GOT YOU!</span> A long black arm grabs you and lifts you off the floor!');
+}
+function askChoice(){
+  dialog('The chewing stops. You\'re still alive inside its mouth... <b>What do you do?</b>',[
+    {t:'💀 DIE',cls:'danger',f:()=>{ closeDialog('You stop fighting... and let go.'); $('#controls').classList.add('locked'); G.cs.stage='die'; G.cs.t=0; noise(1.5,150,.3); }},
+    {t:'⚔️ KILL',cls:'go',f:()=>{ closeDialog('You kick and punch with everything you\'ve got! The boss starts to choke...'); $('#controls').classList.add('locked'); G.cs.stage='spit'; G.cs.t=0; sGrowl(); G.shake=.5; }}
+  ]);
+}
+const STAGE_LEN={grab:2.2,drag:4.2,boss:2.6,bossgrab:3.2,chew:3.4,spit:4.2,die:6.2};
+function updateCaught(dt){
+  const c=G.cs; c.t+=dt; if(G.shake>0) G.shake-=dt;
+  const next=(st,msg)=>{ c.stage=st; c.t=0; if(msg) setMsg(msg); };
+  if(c.stage==='grab'&&c.t>STAGE_LEN.grab) next('drag','It carries you out of the train, deep into the dark tunnels. You kick and wave but it won\'t let go!<br><span class="dim">Hundreds of eyes watch you go by.</span>');
+  else if(c.stage==='drag'&&c.t>STAGE_LEN.drag){ next('boss','It drops you in a huge cave. Something ENORMOUS moves in the dark...<br><span class="red">THE BOSS.</span> A giant spider mutant with <b>3 hands</b> and <b>10 legs</b>.'); sGrowl(); setTimeout(sGrowl,700); G.shake=.5; }
+  else if(c.stage==='boss'&&c.t>STAGE_LEN.boss){ next('bossgrab','One huge hand grabs you... and pulls you towards its HEAD!'); }
+  else if(c.stage==='bossgrab'){ if(c.t>2.2&&!c.gulp){ c.gulp=true; noise(.8,250,.5); tone(90,.5,.2,'sine',50); } if(c.t>STAGE_LEN.bossgrab) next('chew','<span class="red">GULP!</span> It swallowed you! <span class="red">CHOMP... CHOMP... CHOMP...</span>'); }
+  else if(c.stage==='chew'){ const k=Math.floor(c.t*2.4); if(k!==c.lastChomp){ c.lastChomp=k; sBang(); G.shake=.18; buzz(70); } if(c.t>STAGE_LEN.chew){ c.stage='choice'; c.t=0; askChoice(); } }
+  else if(c.stage==='spit'){ if(c.t>.9&&!c.spat){ c.spat=true; noise(.6,600,.5); tone(300,.4,.15,'sawtooth',120); setMsg('<b>BLEAAARGH!</b> The boss SPITS YOU OUT!'); }
+    if(c.t>2.2&&!c.joined){ c.joined=true; sGrowl(); setMsg('You stand up... and you feel different. Your eyes glow white.<br><span class="red">YOU JOINED THE MONSTERS.</span>'); }
+    if(c.t>STAGE_LEN.spit&&!c.done){ c.done=true; alive(); } }
+  else if(c.stage==='die'){ if(c.t>STAGE_LEN.die&&!c.done){ c.done=true;
+    lose('A big lump slid down the boss\'s <b>neck</b>... all the way to the bottom of its <b>tummy</b>. That lump was you.<br><br>'+(G.loseMsg||''),true); } }
+}
+function alive(){
+  G.phase='alive'; setDrone(0);
+  const day=JSON.parse(G.snap).day;
+  overlay(`<h2 style="color:#7ee2a8">YOU ARE ALIVE!!!!</h2>
+    <p>The boss spat you out! You run through the dark tunnels all the way back to the train.</p>
+    <h2 style="font-size:22px;text-shadow:0 0 12px #fff">...but now you are INFECTED</h2>
+    <div class="eyes">• •</div>
+    <h2 style="color:#ff5a5a;font-size:20px">YOU JOINED THE MONSTERS</h2>
+    <p class="dim">You look like them now — black, with glowing white eyes. You lose 10 ❤️ every night. Max still lets you in... he knows it's you. Survive until Day 30 — the rescue team has a cure!</p>
+    <div class="row"><button id="cont">Continue Day ${day} →</button></div>`);
+  $('#cont').onclick=()=>{ hideOverlay(); restoreDay({infected:true}); G.hp=Math.max(30,G.hp-20); say(G.friend,'Is that... YOU?! Your eyes!!',4); };
+}
+/* the boss: giant spider mutant, 3 hands, 10 legs */
+function bossSpider(x,y,t,s,o={}){
+  const sw=Math.sin(t*1.5)*4, mouth=o.mouth||0, hs=o.headS||1;
+  const H={x:40+sw,y:-104};
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const pass of [0,1]){
+    const col=pass?'#06040c':'rgba(140,120,210,.35)', k=pass?0:2.5; ctx.strokeStyle=col; ctx.fillStyle=col;
+    for(let i=0;i<10;i++){
+      const ang=-1.3+i*(2.6/9), wig=Math.sin(t*5+i*1.1)*.07, len=58+(i%3)*10, w=4.2+k;
+      const sx=Math.sin(ang)*10, cx=Math.sin(ang)*len*.5, cy=-8, tx=Math.sin(ang+wig)*len, ty=44-Math.abs(ang)*8+k;
+      ctx.beginPath(); ctx.moveTo(sx-w,2); ctx.quadraticCurveTo(cx-w*.5,cy,tx,ty); ctx.quadraticCurveTo(cx+w*.5,cy+3,sx+w,2); ctx.closePath(); ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(-24-k,5); ctx.quadraticCurveTo(-26-k,-60,12+sw,-84-k); ctx.lineTo(28+sw+k,-74); ctx.quadraticCurveTo(4+k,-46,22+k,5); ctx.closePath(); ctx.fill();
+    ctx.lineWidth=5+k; ctx.beginPath(); ctx.moveTo(20+sw,-80); ctx.lineTo(34+sw,-96); ctx.stroke();
+    const ra=Math.sin(t*2.4)*4; ctx.lineWidth=4+k;
+    ctx.beginPath(); ctx.moveTo(6+sw,-70); ctx.lineTo(-10+ra,-106); ctx.lineTo(-44+ra,-62); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10+sw,-60); ctx.lineTo(-28-ra,-84); ctx.lineTo(-52-ra,-40); ctx.stroke();
+    // grabbing hand (third arm)
+    let hx=50+sw-ra, hy=-26;
+    if(o.grab){ hx=(o.grab.x-x)/s; hy=(o.grab.y-y)/s; }
+    const ex=o.grab?(20+sw+hx)/2+8:50+sw, ey=o.grab?Math.min(-52,hy)-22:-56;
+    ctx.beginPath(); ctx.moveTo(20+sw,-52); ctx.lineTo(ex,ey); ctx.lineTo(hx,hy); ctx.stroke();
+    ctx.lineWidth=2.5+k; for(let f=-1;f<=1;f++){ ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(hx+6+f*3,hy+8+Math.abs(f)*2); ctx.stroke(); }
+    // head (scales when chewing)
+    ctx.save(); ctx.translate(H.x,H.y); ctx.scale(hs,hs*(1+(hs-1)*.6));
+    ctx.beginPath(); ctx.ellipse(0,0,14+k,15+k+mouth*5,.25,0,7); ctx.fill();
+    ctx.restore();
+  }
+  // bulge sliding down (die)
+  if(o.bulge!=null){
+    const pts=[[34+sw,-94],[22+sw,-80],[8,-50],[-2,-20],[-2,-2]];
+    const segs=pts.length-1, f=Math.min(.999,o.bulge)*segs, i=Math.floor(f), k=f-i;
+    const bx=lerp(pts[i][0],pts[i+1][0],k), by=lerp(pts[i][1],pts[i+1][1],k), r=i===0?7:10;
+    ctx.fillStyle='#0b0814'; ctx.strokeStyle='rgba(170,150,230,.6)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(bx,by,r+Math.sin(t*6)*.6,0,7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle='rgba(200,190,255,.35)'; ctx.beginPath(); ctx.arc(bx-2,by-2,r*.6,3.4,4.6); ctx.stroke();
+  }
+  // mouth + eyes on the head
+  ctx.save(); ctx.translate(H.x,H.y); ctx.scale(hs,hs*(1+(hs-1)*.6));
+  if(mouth>0){ const my=6; ctx.fillStyle='#2a0812'; ctx.beginPath(); ctx.ellipse(1,my,8*mouth+1.5,8*mouth+1,.2,0,7); ctx.fill();
+    ctx.fillStyle='#e8e2d6'; for(let i=-2;i<=2;i++){ const tx=1+i*3*mouth;
+      ctx.beginPath(); ctx.moveTo(tx-1.4,my-7.5*mouth); ctx.lineTo(tx+1.4,my-7.5*mouth); ctx.lineTo(tx,my-3*mouth); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(tx-1.4,my+7.5*mouth); ctx.lineTo(tx+1.4,my+7.5*mouth); ctx.lineTo(tx,my+3*mouth); ctx.fill(); } }
+  ctx.restore(); ctx.restore();
+  const ey=y+(H.y-6*hs)*s; glowEyes(x+H.x*s,ey,2.4*s*hs,1,5*s*hs);
+  return {mx:x+(H.x+1)*s, my:y+(H.y+6)*s};
+}
+function mini(x,y,sc,o){ ctx.save(); ctx.translate(x,y); ctx.scale(sc,sc); stick(0,0,o); ctx.restore(); }
+function caveBg(W,t){
+  const g=ctx.createRadialGradient(W/2,VH*.65,10,W/2,VH*.6,W*.75); g.addColorStop(0,'#21172e'); g.addColorStop(1,'#050407'); ctx.fillStyle=g; ctx.fillRect(0,0,W,VH);
+  ctx.fillStyle='#0c0912'; for(let i=0;i<14;i++){ const x=i*W/13, h=18+((i*37)%30); ctx.beginPath(); ctx.moveTo(x-14,0); ctx.lineTo(x+14,0); ctx.lineTo(x+2,h); ctx.fill(); }
+  for(let i=0;i<46;i++) glowEyes((i*71)%W,26+((i*29)%100),1.3,(Math.sin(t*.9+i)>.96)?.1:.5,3);
+  ctx.fillStyle='#110d16'; ctx.beginPath(); ctx.moveTo(0,FLOOR+10); for(let x=0;x<=W;x+=30) ctx.lineTo(x,FLOOR+8+Math.sin(x*.13)*4); ctx.lineTo(W,VH); ctx.lineTo(0,VH); ctx.fill();
+  ctx.fillStyle='#1b1522'; for(let i=0;i<12;i++){ const x=(i*97)%W; ctx.beginPath(); ctx.ellipse(x,FLOOR+20+(i%3)*8,8+(i%4)*3,3+(i%2),0,0,7); ctx.fill(); }
+  const fog=ctx.createLinearGradient(0,FLOOR-40,0,VH); fog.addColorStop(0,'rgba(120,100,160,0)'); fog.addColorStop(1,'rgba(120,100,160,.12)'); ctx.fillStyle=fog; ctx.fillRect(0,FLOOR-40,W,VH);
+}
+function tunnelScroll(W,t,off){
+  rect(0,0,W,VH,'#07080b');
+  for(let x=-off;x<W+200;x+=180){ ctx.strokeStyle='#171a21'; ctx.lineWidth=16; ctx.beginPath(); ctx.arc(x,FLOOR,220,Math.PI,0); ctx.stroke(); ctx.strokeStyle='#0f1116'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x,FLOOR,206,Math.PI,0); ctx.stroke(); }
+  for(let x=-(off*1.0)%300;x<W+300;x+=300){ ctx.save(); ctx.fillStyle='#ff9a3a'; ctx.shadowColor='#ff9a3a'; ctx.shadowBlur=14; ctx.fillRect(x,38,10,4); ctx.restore(); }
+  for(let i=0;i<60;i++){ let ex=((i*53)-off*1.6)%(W+100); if(ex<0) ex+=W+100; glowEyes(ex,44+((i*41)%160),1.5,(Math.sin(t+i)>.95)?.1:.8,3); }
+  rect(0,FLOOR,W,VH-FLOOR,'#121318'); ctx.strokeStyle='#4a4e57'; ctx.lineWidth=3; line(0,FLOOR+14,W,FLOOR+14); line(0,FLOOR+30,W,FLOOR+30);
+  for(let x=-(off%26);x<W;x+=26) rect(x,FLOOR+10,8,24,'#241f1b');
+}
+function drawCaught(t){
+  const c=G.cs, W=viewW, sh=(G.shake>0)?(Math.random()-.5)*8:0;
+  ctx.setTransform(scale,0,0,scale,sh*scale,0);
+  const me={color:'#fff',cap:'#3a7bff',dir:1,monster:!!G.infected};
+  const drawMon=(x,y,tt,sc,reach)=>c.kind==='spider'?spider(x,y-24*sc,tt,sc*1.3,1,false,reach):mutant(x,y,tt,sc,1,reach);
+  if(c.stage==='grab'){
+    rect(0,0,W,VH,'#0b0c12'); for(let i=0;i<40;i++) glowEyes((i*67)%W,40+((i*37)%160),1.5,.7,3);
+    rect(0,FLOOR,W,VH-FLOOR,'#1a1c22');
+    const k=ease(Math.min(1,c.t/1.3)), px=W/2-30, lift=k*60;
+    const hand={x:px+4,y:FLOOR-52-lift};
+    const reachK=ease(Math.min(1,c.t/.6));
+    const restHand={x:W/2+70,y:FLOOR-60};
+    drawMon(W/2+55,FLOOR,t,1.15,{x:lerp(restHand.x,hand.x,reachK),y:lerp(restHand.y,hand.y,reachK)});
+    mini(px,FLOOR-lift,1,{...me,struggle:true,t});
+    ctx.fillStyle=`rgba(255,0,0,${.12+.08*Math.sin(t*10)})`; ctx.fillRect(0,0,W,VH);
+  } else if(c.stage==='drag'){
+    tunnelScroll(W,t,c.t*150);
+    const mx=W/2+40, bob=Math.abs(Math.sin(t*6))*4;
+    const hand={x:mx-62,y:FLOOR-122-bob};
+    drawMon(mx,FLOOR,t*2.2,1.1,hand);
+    mini(hand.x-4,hand.y+52,1,{...me,struggle:true,t,dir:-1});
+  } else if(['boss','bossgrab','chew','choice','spit','die'].includes(c.stage)){
+    caveBg(W,t);
+    const bx=W*.6, by=FLOOR-28, bs=1.3;
+    const appear=c.stage==='boss'?Math.min(1,c.t/1.4):1;
+    const ground={x:W*.18,y:FLOOR+14};
+    let o={};
+    // where the mouth is (draw once invisible to know)
+    const sw=Math.sin(t*1.5)*4, mouthPos={x:bx+(41+sw)*bs,y:by+(-98)*bs};
+    if(c.stage==='boss'){ o.mouth=c.t>1.8?(c.t-1.8)/.8*.3:0; }
+    if(c.stage==='bossgrab'){
+      const tt=c.t, chest=(p)=>({x:p.x+4,y:p.y-52});
+      let pp=ground, sc=1;
+      if(tt<1){ o.grab=(()=>{ const k=ease(tt); const rest={x:bx+(55+sw)*bs,y:by-26*bs}; const ch=chest(ground); return {x:lerp(rest.x,ch.x,k),y:lerp(rest.y,ch.y,k)}; })(); }
+      else if(tt<2.2){ const k=ease((tt-1)/1.2); pp={x:lerp(ground.x,mouthPos.x-6,k),y:lerp(ground.y,mouthPos.y+40,k)}; o.grab=chest(pp); o.mouth=k; }
+      else { const k=Math.min(1,(tt-2.2)/.7); sc=1-k; pp={x:mouthPos.x-6+k*6,y:mouthPos.y+40-k*40}; o.grab={x:mouthPos.x-4,y:mouthPos.y+8}; o.mouth=k<.6?1:Math.max(0,1-(k-.6)/.4); }
+      ctx.save(); ctx.globalAlpha=1; bossSpider(bx,by,t,bs,o); ctx.restore();
+      if(sc>0.02) mini(pp.x,pp.y,sc,{...me,struggle:true,t,dir:1});
+      return drawCaughtText(c,W,t);
+    }
+    if(c.stage==='chew'){ const p=Math.abs(Math.sin(c.t*2.4*Math.PI)); o.headS=1+.28*p; o.mouth=.12*p; }
+    if(c.stage==='choice'){ o.headS=1+.04*Math.sin(t*3); }
+    if(c.stage==='die'){ o.bulge=Math.min(1,c.t/4.6); if(c.t>4.6) o.bulge=null; o.headS=1; }
+    let flying=null;
+    if(c.stage==='spit'){ const tt=c.t;
+      if(tt<.9){ const p=Math.abs(Math.sin(tt*10)); o.headS=1+.18*p; o.mouth=.3*p; }
+      else if(tt<1.4){ o.mouth=1; o.headS=1.15; }
+      else o.mouth=Math.max(0,1-(tt-1.4)*2);
+      if(tt>.9){ const k=Math.min(1,(tt-.9)/1.1); flying={k,x:lerp(mouthPos.x,W*.16,k),y:lerp(mouthPos.y+20,FLOOR+14,k)-Math.sin(k*Math.PI)*90,rot:(1-k)*Math.PI*3}; }
+    }
+    ctx.save(); ctx.globalAlpha=appear; bossSpider(bx,by,t,bs,o); ctx.restore();
+    if(c.stage==='boss') mini(ground.x,ground.y,1,{...me,struggle:true,t});
+    if(flying){ if(flying.k<1){ ctx.save(); ctx.translate(flying.x,flying.y-35); ctx.rotate(flying.rot); stick(0,35,{...me,monster:flying.k>.3}); ctx.restore(); }
+      else { const up=Math.min(1,(c.t-2)/.6); ctx.save(); ctx.translate(flying.x,FLOOR+14); ctx.rotate((1-up)*-Math.PI/2); stick(0,0,{...me,monster:true,dir:1}); ctx.restore(); } }
+    if(c.stage==='die'&&c.t>4.8){ ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(c.t-4.8)/1.2)})`; ctx.fillRect(0,0,W,VH); }
+    drawCaughtText(c,W,t);
+  }
+}
+function drawCaughtText(c,W,t){
+  ctx.textAlign='center';
+  if(c.stage==='chew'){ ctx.fillStyle='#ff5a5a'; ctx.font='bold 26px system-ui'; const p=Math.abs(Math.sin(c.t*2.4*Math.PI)); ctx.save(); ctx.translate(W*.25,90); ctx.scale(1+p*.25,1+p*.25); ctx.fillText('CHOMP!',0,0); ctx.restore(); }
+  if(c.stage==='choice'){ ctx.fillStyle='#fff'; ctx.font='bold 24px system-ui'; ctx.fillText('DIE  or  KILL ?',W*.28,90); }
+  if(c.stage==='bossgrab'&&c.t>2.2){ ctx.fillStyle='#ff5a5a'; ctx.font='bold 28px system-ui'; ctx.fillText('GULP!',W*.25,90); }
+  if(c.stage==='spit'&&c.t>2.2){ const a=Math.min(1,(c.t-2.2)/.6); ctx.globalAlpha=a; ctx.fillStyle='#fff'; ctx.shadowColor='#fff'; ctx.shadowBlur=14; ctx.font='bold 22px system-ui'; ctx.fillText('YOU JOINED THE MONSTERS',W/2,64); ctx.shadowBlur=0; ctx.globalAlpha=1; }
+  if(c.stage==='die'&&c.t<4.8){ ctx.fillStyle='#bbb'; ctx.font='bold 15px system-ui'; ctx.fillText(c.t<2.2?'...down the neck...':'...to the bottom of its tummy.',W*.28,90); }
+  ctx.textAlign='left';
+}
+
+/* ======================= PHONE ======================= */
+let phoneWasPaused=false;
+function phoneMessages(){
+  const m=[{from:'Mom',txt:"Don't forget dinner tonight! 🍝",d:0},{from:'Group chat',txt:'Jesse: who\'s coming Friday??',d:0}];
+  const inDays=G.phase!=='train'&&G.phase!=='title';
+  const red=G.phase==='train'?(G.sub!=='normal'):true;
+  if(red) m.push({from:'⚠ EMERGENCY ALERT',txt:'WARNING: NUCLEAR ATTACK!!! Seek shelter. Stay underground.',cls:'alert',d:0});
+  if(inDays){
+    m.push({from:'⚠ EMERGENCY ALERT',txt:'Creatures in the tunnels. They COPY VOICES. They can\'t open doors or windows. They can\'t climb. Rescue in 30 days.',cls:'alert',d:1});
+    const D=G.day;
+    if(D>=1) m.push({from:'Mom',txt:'ARE YOU OK?? WHERE ARE YOU?? Please answer!!!',d:1});
+    if(D>=4) m.push({from:'Unknown number',txt:'...don\'t step out...',cls:'weird',d:4});
+    if(D>=8) m.push({from:'Mom',txt:'I got 1 bar of signal. I know you\'re safe somewhere. I love you ❤️',d:8});
+    if(D>=16&&G.spiders) m.push({from:'⚠ EMERGENCY ALERT',txt:'UPDATE: 3 STRONGER creatures spotted. Spider legs and spider hands. They CAN CLIMB and OPEN WINDOWS. Lock everything.',cls:'alert',d:16});
+    if(D>=22) m.push({from:'Unknown number',txt:'it\'s quiet when they listen',cls:'weird',d:22});
+    if(D>=24) m.push({from:'Rescue Service',txt:'Rescue teams will reach Line 3 on DAY 30. Do not open for anyone before that.',d:24});
+    if(D>=29) m.push({from:'Max',txt:'bro im literally sitting next to you 😂 tomorrow we go home',d:29});
+  }
+  return m.reverse();
+}
+function phoneTime(){ if(G.phase==='train'&&G.sub==='normal') return '08:1'+Math.min(9,4+Math.floor(G.t/3)); return G.phase==='train'?'08:16':['06','09','12','15','18'][Math.floor((G.dayT||0)/15)%5]+':'+String(Math.floor((G.dayT||0)*4)%60).padStart(2,'0'); }
+function renderPhone(view='home'){
+  const sc=$('#pscreen'); const bat=Math.round(G.battery??64);
+  if(bat<=0){ sc.className='pscreen dead'; sc.innerHTML='🪫<br>Battery empty'+(G.driverIn?'<br><span style="font-size:10px">Henk charges it at night</span>':''); return; }
+  sc.className='pscreen';
+  const top=`<div class="bar"><span>${(G.phase==='days'&&![8,24,30].includes(G.day))?'No service':'1 bar'}</span><span>${bat}% 🔋</span></div>`;
+  if(view==='home'){
+    const inDays=G.phase==='days';
+    sc.innerHTML=top+`<div class="clock">${phoneTime()}</div><div class="sub">${inDays?'Day '+G.day+' underground':'Monday'}</div>
+      <div class="apps">
+        <button class="app" data-v="msgs"><span>💬</span>Messages</button>
+        <button class="app ${G.flashlight?'on':''}" data-v="torch"><span>🔦</span>Light</button>
+        <button class="app" data-v="notes"><span>📝</span>Notes</button>
+        <button class="app" data-v="photos"><span>🖼️</span>Photos</button>
+        <button class="app" data-v="cal"><span>📅</span>Days</button>
+        <button class="app" data-v="close"><span>✖️</span>Close</button>
+      </div>`;
+  } else if(view==='msgs'){
+    sc.innerHTML=top+`<div class="ptitle"><button data-v="home">‹ Back</button> Messages</div><div class="plist">`+
+      phoneMessages().map(m=>`<div class="bubble ${m.cls||''}"><div class="from">${m.from}${m.d?' · Day '+m.d:''}</div>${m.txt}</div>`).join('')+`</div>`;
+  } else if(view==='notes'){
+    const sp=G.spiders;
+    sc.innerHTML=top+`<div class="ptitle"><button data-v="home">‹ Back</button> Notes</div><div class="plist note">
+      <b>RULES 📝</b><br>❌ Don't step out!<br>🗣️ They copy voices<br>🧠 They say smart things<br>
+      ${sp?'<s>🚪🪟 They can\'t open doors or windows</s><br>🕷️ 3 SPIDERS can open WINDOWS<br>🚪 nobody can open doors<br><s>🪜 They can\'t climb</s><br>🕷️ 3 SPIDERS CAN CLIMB<br>📹 Use the door camera!':'🚪🪟 They can\'t open doors or windows<br>🪜 They can\'t climb ladders<br>✅ Test: make them open a window or climb'}
+      <br><br><b>Day 5:</b> knock on the driver's cabin
+      ${G.silentGone?'<br><br>🤫 The silent man disappeared. HOW??':''}${G.infected?'<br><br>🦠 I got INFECTED by the boss. Get to Day 30 — the rescue team has a cure!':''}</div>`;
+  } else if(view==='photos'){
+    sc.innerHTML=top+`<div class="ptitle"><button data-v="home">‹ Back</button> Photos</div><div class="plist">
+      <div class="bubble" style="text-align:center;font-size:26px">🏖️☀️🧢🧢<div class="from">Me & Max · summer</div></div>
+      <div class="bubble" style="text-align:center;font-size:26px">🎂🍝👩<div class="from">Mom's birthday</div></div>
+      <div class="bubble" style="text-align:center;font-size:26px">⚽🥅<div class="from">Football after school</div></div>
+      ${G.phase==='days'&&G.day>=3?'<div class="bubble weird" style="text-align:center;font-size:26px">⬛👁️👁️⬛<div class="from">??? — you didn\'t take this photo</div></div>':''}</div>`;
+  } else if(view==='cal'){
+    const d=G.phase==='days'?G.day:0;
+    let cells=''; for(let i=1;i<=30;i++) cells+=`<span style="display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;margin:1px;border-radius:5px;font-size:10px;background:${i<d?'#2a6':i===d?'#fc3':i===30?'#c33':'rgba(255,255,255,.12)'};color:${i===d?'#000':'#fff'}">${i<d?'✓':i}</span>`;
+    sc.innerHTML=top+`<div class="ptitle"><button data-v="home">‹ Back</button> Days</div><div style="text-align:center;margin-top:4px">${cells}</div><div class="sub" style="margin-top:6px">${d?(30-d)+' days until rescue':'Just a normal Monday'}</div>`;
+  }
+  sc.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ tone(1200,.03,.03); const v=b.dataset.v;
+    if(v==='close') return closePhone();
+    if(v==='torch'){ if(G.phase!=='days'){ G.flashlight=!G.flashlight; } else G.flashlight=!G.flashlight; tone(G.flashlight?900:500,.05,.04); return renderPhone('home'); }
+    renderPhone(v); });
+}
+function openPhone(){
+  if(!G||!P||!['train','days'].includes(G.phase)||G.end||G.sleeping) return;
+  if(G.paused && !G.phoneOpen) return; // a choice is open
+  if(G.phoneOpen) return closePhone();
+  if(G.battery===undefined) G.battery=64;
+  G.phoneOpen=true; phoneWasPaused=G.paused; G.paused=true; keys.l=keys.r=false;
+  $('#phone').hidden=false; tone(700,.05,.03); renderPhone('home');
+}
+function closePhone(){ G.phoneOpen=false; G.paused=phoneWasPaused; $('#phone').hidden=true; }
+$('#phoneBtn').addEventListener('pointerdown',e=>{ e.preventDefault(); A(); openPhone(); });
+$('#phone').addEventListener('pointerdown',e=>{ if(e.target.id==='phone') closePhone(); });
+$('#phoneHome').addEventListener('click',()=>{ if(G.phoneOpen) renderPhone('home'); });
+window.addEventListener('keydown',e=>{ if(e.key==='p'||e.key==='P') openPhone(); });
+
+resize(); title(); requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Don't Let It See You</title>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#0b0a09;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:'Gochi Hand',cursive;color:#f1ece1}
+  canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font-size:24px;text-shadow:0 2px 4px #000}
+  #mute{pointer-events:auto;background:none;border:2px solid #f1ece1;color:#f1ece1;border-radius:10px;font:inherit;font-size:18px;padding:2px 10px}
+  #toast{position:fixed;top:52px;left:0;right:0;text-align:center;font-size:24px;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 2px 6px #000}
+  #hideBtn{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;border:4px solid #111;background:#f1ece1;color:#111;font:inherit;font-size:26px;display:none;box-shadow:0 4px 0 #000}
+  #hideBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#efe9dc;color:#161412;padding:20px;box-sizing:border-box}
+  .overlay h1{font-size:40px;margin:6px 0 4px;line-height:1}
+  .overlay p{font-size:21px;max-width:360px;margin:6px 0;line-height:1.2}
+  .overlay button{margin-top:14px;font:inherit;font-size:30px;padding:6px 34px;border:4px solid #161412;border-radius:16px;background:#fff;color:#161412;box-shadow:0 5px 0 #161412}
+  .overlay button:active{transform:translateY(4px);box-shadow:0 1px 0 #161412}
+  .hidden{display:none!important}
+  #overDark{background:#0b0a09;color:#f1ece1}
+  #overDark button{background:#f1ece1;border-color:#f1ece1;color:#111;box-shadow:0 5px 0 #555}
+
+  .overlay{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;justify-content:flex-start!important;overscroll-behavior:contain}
+  .overlay>:first-child{margin-top:auto!important}
+  .overlay>:last-child{margin-bottom:auto!important;flex-shrink:0}
+  .overlay>*{flex-shrink:0}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span id="count">Drawings 0/6</span><button id="mute">sound on</button></div>
+<div id="toast"></div>
+<button id="hideBtn">HIDE</button>
+
+<div class="overlay" id="title">
+  <canvas id="titleArt" width="160" height="260" style="width:120px;height:195px"></canvas>
+  <h1>Don't Let It See You</h1>
+  <p>Something long is walking the halls. It has no nose, but it has <b>so many teeth</b>.</p>
+  <p>Find all <b>6 drawings</b>, then escape through the door in the bottom-right.</p>
+  <p>If it spots you, break line of sight and <b>hide in a wardrobe</b>. But if it watches you climb in, it knows where you are.</p>
+  <p style="font-size:17px;opacity:.7">Drag anywhere to move · tap HIDE near a wardrobe<br>(keyboard: WASD/arrows + Space)</p>
+  <button id="startBtn">Play</button>
+</div>
+
+<div class="overlay hidden" id="overDark">
+  <canvas id="overArt" width="160" height="260" style="width:120px;height:195px"></canvas>
+  <h1 id="overTitle">It found you.</h1>
+  <p id="overText"></p>
+  <button id="retryBtn">Try again</button>
+</div>
+
+<script>
+const MAP = [
+"####################",
+"#S...#......#......#",
+"#....#..T...#..H...#",
+"#..H.#......#......#",
+"#....##.###.##.P...#",
+"#P.................#",
+"#....##.###.##.....#",
+"#....#......#....###",
+"###.##..H...#.T....#",
+"#...........#..P...#",
+"#.T.#..P....##.#####",
+"#...#.......H......#",
+"#.H.#####.####.....#",
+"#...#..........###.#",
+"#.P.#.H..T.....#...#",
+"#...#..........#.C.#",
+"#.................H#",
+"#####.#####.########",
+"#.H.........T......#",
+"#.......P......H...E",
+"####################"];
+const ROWS = MAP.length, COLS = MAP[0].length;
+
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1,T=48, mapCv=null;
+let boil=0, boilT=0;
+
+// ---------- helpers ----------
+function rnd(seed){ const s=Math.sin(seed*12.9898+boil*78.233)*43758.5453; return (s-Math.floor(s))*2-1; }
+function srnd(seed){ const s=Math.sin(seed*91.345+7.13)*43758.5453; return (s-Math.floor(s))*2-1; }
+function dist(a,b,c,d){ return Math.hypot(a-c,b-d); }
+function cell(c,r){ if(r<0||r>=ROWS||c<0||c>=COLS) return '#'; return MAP[r][c]; }
+
+let exitOpen=false;
+function solidP(c,r){ const ch=cell(c,r); return ch==='#'||ch==='H'||ch==='T'||(ch==='E'&&!exitOpen); }
+function solidC(c,r){ const ch=cell(c,r); return ch==='#'||ch==='H'||ch==='T'||ch==='E'; }
+function blocksSight(c,r){ const ch=cell(c,r); return ch==='#'||ch==='H'||ch==='E'; }
+function hit(x,y,r,fn){ return fn(Math.floor(x-r),Math.floor(y-r))||fn(Math.floor(x+r),Math.floor(y-r))||fn(Math.floor(x-r),Math.floor(y+r))||fn(Math.floor(x+r),Math.floor(y+r)); }
+function tryMove(o,dx,dy,r,fn){ if(!hit(o.x+dx,o.y,r,fn)) o.x+=dx; if(!hit(o.x,o.y+dy,r,fn)) o.y+=dy; }
+function los(ax,ay,bx,by){ const d=dist(ax,ay,bx,by), n=Math.ceil(d*5); for(let i=1;i<n;i++){ const x=ax+(bx-ax)*i/n, y=ay+(by-ay)*i/n; if(blocksSight(Math.floor(x),Math.floor(y))) return false; } return true; }
+function bfs(sc,sr,tc,tr){
+  if(sc===tc&&sr===tr) return [];
+  const prev=new Int32Array(ROWS*COLS).fill(-1), start=sr*COLS+sc, goal=tr*COLS+tc;
+  prev[start]=start; const q=[start];
+  while(q.length){ const k=q.shift(); if(k===goal) break; const c=k%COLS, r=(k/COLS)|0;
+    for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nc=c+dc,nr=r+dr; if(solidC(nc,nr)) continue; const nk=nr*COLS+nc; if(prev[nk]!==-1) continue; prev[nk]=k; q.push(nk);} }
+  if(prev[goal]===-1) return null;
+  const path=[]; let k=goal; while(k!==start){ path.unshift({c:k%COLS,r:(k/COLS)|0}); k=prev[k]; } return path;
+}
+
+// ---------- world ----------
+let floors=[], spots=[], startPos, creatureStart;
+MAP.forEach((row,r)=>[...row].forEach((ch,c)=>{
+  if(ch==='.'||ch==='P'||ch==='S'||ch==='C') floors.push({c,r});
+  if(ch==='H') spots.push({c,r});
+  if(ch==='S') startPos={x:c+.5,y:r+.5};
+  if(ch==='C') creatureStart={x:c+.5,y:r+.5};
+}));
+
+let P, C, pages, state='title', collected=0, msgTimer=null;
+function reset(){
+  exitOpen=false; collected=0;
+  P={x:startPos.x,y:startPos.y,hidden:false,spot:null,ret:null,face:0,step:0};
+  C={x:creatureStart.x,y:creatureStart.y,state:'idle',idle:3,path:[],repath:0,last:null,lost:0,search:0,knows:false,stretch:1,bob:0};
+  pages=[]; MAP.forEach((row,r)=>[...row].forEach((ch,c)=>{ if(ch==='P') pages.push({x:c+.5,y:r+.5,got:false,seed:c*31+r}); }));
+  updateCount(); heartT=0; pulse=0;
+}
+function updateCount(){ document.getElementById('count').textContent = `Drawings ${collected}/${pages.length}`; }
+function toast(t,ms=2200){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(msgTimer); msgTimer=setTimeout(()=>el.style.opacity=0,ms); }
+
+// ---------- input ----------
+const keys={}; let joy=null;
+addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true; if((e.key===' '||e.key.toLowerCase()==='e')&&state==='play'){ e.preventDefault(); toggleHide(); } });
+addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+cv.addEventListener('pointerdown',e=>{ if(state!=='play') return; joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,dx:0,dy:0}; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove',e=>{ if(!joy||e.pointerId!==joy.id) return; let dx=e.clientX-joy.ox, dy=e.clientY-joy.oy; const l=Math.hypot(dx,dy), m=55; if(l>m){ joy.ox=e.clientX-dx/l*m; joy.oy=e.clientY-dy/l*m; dx=dx/l*m; dy=dy/l*m; } joy.dx=dx/m; joy.dy=dy/m; });
+const endJoy=e=>{ if(joy&&e.pointerId===joy.id) joy=null; };
+cv.addEventListener('pointerup',endJoy); cv.addEventListener('pointercancel',endJoy);
+const hideBtn=document.getElementById('hideBtn');
+hideBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); toggleHide(); });
+
+function nearestSpot(){ let best=null,bd=1.2; for(const s of spots){ const d=dist(P.x,P.y,s.c+.5,s.r+.5); if(d<bd){bd=d;best=s;} } return best; }
+function toggleHide(){
+  if(state!=='play') return;
+  if(P.hidden){ P.hidden=false; P.x=P.ret.x; P.y=P.ret.y; P.spot=null; C.knows=false; return; }
+  const s=nearestSpot(); if(!s) return;
+  const sawIt = canSee();
+  P.hidden=true; P.spot=s; P.ret={x:P.x,y:P.y};
+  if(sawIt){ C.knows=true; C.state='chase'; C.path=[]; C.repath=0; }
+  else toast('Hold still...',1500);
+}
+
+// ---------- audio ----------
+let AC=null, muted=false;
+function initAudio(){ if(AC) return; try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
+function thump(vol){ if(!AC||muted) return; try{ const t=AC.currentTime; [0,.17].forEach((o,i)=>{ const os=AC.createOscillator(), g=AC.createGain(); os.type='sine'; os.frequency.setValueAtTime(72,t+o); os.frequency.exponentialRampToValueAtTime(38,t+o+.14); g.gain.setValueAtTime(.0001,t+o); g.gain.exponentialRampToValueAtTime(Math.max(.001,vol*(i?.6:1)),t+o+.012); g.gain.exponentialRampToValueAtTime(.0001,t+o+.2); os.connect(g).connect(AC.destination); os.start(t+o); os.stop(t+o+.22); }); }catch(e){} }
+function screech(){ if(!AC||muted) return; try{ const t=AC.currentTime, len=AC.sampleRate*1.1, b=AC.createBuffer(1,len,AC.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=AC.createBufferSource(); src.buffer=b; const f=AC.createBiquadFilter(); f.type='bandpass'; f.Q.value=6; f.frequency.setValueAtTime(400,t); f.frequency.exponentialRampToValueAtTime(2600,t+.5); const g=AC.createGain(); g.gain.value=.7; src.connect(f).connect(g).connect(AC.destination); src.start(t);
+  const os=AC.createOscillator(), g2=AC.createGain(); os.type='sawtooth'; os.frequency.setValueAtTime(180,t); os.frequency.exponentialRampToValueAtTime(900,t+.6); g2.gain.setValueAtTime(.18,t); g2.gain.exponentialRampToValueAtTime(.0001,t+1); os.connect(g2).connect(AC.destination); os.start(t); os.stop(t+1); }catch(e){} }
+function chime(){ if(!AC||muted) return; try{ const t=AC.currentTime; [660,990].forEach((fq,i)=>{ const os=AC.createOscillator(), g=AC.createGain(); os.type='triangle'; os.frequency.value=fq; g.gain.setValueAtTime(.0001,t+i*.08); g.gain.exponentialRampToValueAtTime(.15,t+i*.08+.01); g.gain.exponentialRampToValueAtTime(.0001,t+i*.08+.35); os.connect(g).connect(AC.destination); os.start(t+i*.08); os.stop(t+i*.08+.4); }); }catch(e){} }
+document.getElementById('mute').addEventListener('click',()=>{ muted=!muted; document.getElementById('mute').textContent=muted?'sound off':'sound on'; });
+
+// ---------- creature AI ----------
+function canSee(){ if(P.hidden) return false; const d=dist(C.x,C.y,P.x,P.y); if(d<1.3) return true; if(d>7) return false; return los(C.x,C.y,P.x,P.y); }
+function follow(speed,dt){
+  if(!C.path||!C.path.length) return true;
+  const n=C.path[0], tx=n.c+.5, ty=n.r+.5, d=dist(C.x,C.y,tx,ty), step=speed*dt;
+  if(d<=step){ C.x=tx; C.y=ty; C.path.shift(); } else { C.x+=(tx-C.x)/d*step; C.y+=(ty-C.y)/d*step; }
+  return !C.path.length;
+}
+function pathTo(x,y){ C.path=bfs(Math.floor(C.x),Math.floor(C.y),Math.floor(x),Math.floor(y))||[]; }
+function pickWander(nearby){
+  for(let i=0;i<20;i++){ const f=floors[(Math.random()*floors.length)|0]; if(nearby&&dist(f.c,f.r,C.x,C.y)>5) continue; const p=bfs(Math.floor(C.x),Math.floor(C.y),f.c,f.r); if(p&&p.length){ C.path=p; return; } }
+}
+function updateCreature(dt){
+  const boost=collected*0.16;
+  if(C.state==='idle'){ C.idle-=dt; if(C.idle<=0) C.state='wander'; }
+  const sees=canSee();
+  if(sees && C.state!=='chase'){ C.state='chase'; C.path=[]; C.repath=0; toast('IT SEES YOU — RUN!',1600); }
+  if(sees){ C.last={x:P.x,y:P.y}; C.lost=0; }
+
+  if(C.state==='chase'){
+    const sp=3.0+boost;
+    if(C.knows && P.hidden){
+      C.repath-=dt; if(C.repath<=0){ pathTo(P.ret.x,P.ret.y); C.repath=.4; }
+      if(follow(sp,dt)){ const d=dist(C.x,C.y,P.ret.x,P.ret.y); if(d>0.01){ const s=Math.min(d,sp*dt); C.x+=(P.ret.x-C.x)/d*s; C.y+=(P.ret.y-C.y)/d*s; } }
+      if(dist(C.x,C.y,P.ret.x,P.ret.y)<0.55) return lose('It watched you climb in. It knew exactly where you were.');
+    } else if(sees && dist(C.x,C.y,P.x,P.y)<1.6){
+      const d=dist(C.x,C.y,P.x,P.y); tryMove(C,(P.x-C.x)/d*sp*dt,(P.y-C.y)/d*sp*dt,.28,solidC);
+    } else {
+      C.repath-=dt; if(C.repath<=0 && C.last){ pathTo(C.last.x,C.last.y); C.repath=.25; }
+      const done=follow(sp,dt);
+      if(!sees){ C.lost+=dt; if((done&&C.last&&dist(C.x,C.y,C.last.x,C.last.y)<1)||C.lost>4){ C.state='search'; C.search=3.5; C.path=[]; toast('It lost you...',1500); } }
+    }
+  } else if(C.state==='search'){
+    if(!C.path.length) pickWander(true);
+    follow(1.9+boost*.5,dt); C.search-=dt; if(C.search<=0){ C.state='wander'; C.path=[]; }
+  } else if(C.state==='wander'){
+    if(!C.path.length) pickWander(false);
+    follow(1.5+boost*.5,dt);
+  }
+  C.stretch += ((C.state==='chase'?1.35:1)-C.stretch)*Math.min(1,dt*4);
+  C.bob += dt*(C.state==='chase'?12:5);
+  if(!P.hidden && dist(C.x,C.y,P.x,P.y)<0.6) lose('Those teeth were the last thing you saw.');
+}
+
+// ---------- game loop ----------
+let heartT=0, pulse=0, last=performance.now();
+function update(dt){
+  // player
+  let mx=0,my=0;
+  if(keys['a']||keys['arrowleft']) mx-=1; if(keys['d']||keys['arrowright']) mx+=1;
+  if(keys['w']||keys['arrowup']) my-=1; if(keys['s']||keys['arrowdown']) my+=1;
+  if(joy){ mx+=joy.dx; my+=joy.dy; }
+  const ml=Math.hypot(mx,my); if(ml>1){ mx/=ml; my/=ml; }
+  if(!P.hidden && ml>0.08){ const sp=3.2; tryMove(P,mx*sp*dt,my*sp*dt,.28,solidP); P.step+=dt*10; }
+  // pages
+  for(const p of pages){ if(!p.got && !P.hidden && dist(p.x,p.y,P.x,P.y)<0.55){ p.got=true; collected++; updateCount(); chime();
+    if(collected===pages.length){ exitOpen=true; toast('All drawings found! The door is OPEN — bottom right!',3200); }
+    else toast(`Drawing ${collected} of ${pages.length}. It's getting faster...`); } }
+  if(exitOpen && P.x>COLS-0.6) return win();
+  updateCreature(dt);
+  // heartbeat
+  const d=dist(C.x,C.y,P.x,P.y);
+  pulse=Math.max(0,pulse-dt*2.2);
+  if(d<9){ heartT-=dt; if(heartT<=0){ const k=1-d/9; thump(.15+.55*k); pulse=1; heartT=.32+.95*(d/9); } } else heartT=Math.min(heartT,.3);
+  // hide button
+  const near = P.hidden || nearestSpot();
+  hideBtn.style.display = near ? 'block' : 'none';
+  hideBtn.textContent = P.hidden ? 'LEAVE' : 'HIDE';
+}
+
+function lose(text){ if(state!=='play') return; state='over'; screech(); joy=null; hideBtn.style.display='none';
+  document.getElementById('overTitle').textContent='It found you.'; document.getElementById('overText').textContent=text+` (Drawings: ${collected}/${pages.length})`;
+  setTimeout(()=>{ document.getElementById('overDark').classList.remove('hidden'); drawArt('overArt',true); },650); }
+function win(){ state='over'; chime(); joy=null; hideBtn.style.display='none';
+  document.getElementById('overTitle').textContent='You escaped!'; document.getElementById('overText').textContent='The door slams behind you. Somewhere inside, a very long mouth closes on nothing.';
+  document.getElementById('overDark').classList.remove('hidden'); drawArt('overArt',false); }
+
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  boilT+=dt; if(boilT>.12){ boilT=0; boil=(boil+1)%7; }
+  if(state==='play') update(dt);
+  if(state!=='title') render();
+  requestAnimationFrame(frame);
+}
+
+// ---------- rendering ----------
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+  T=Math.max(38,Math.min(64,Math.min(W,H)/8.5));
+  buildMap();
+}
+function sline(g,x1,y1,x2,y2,seed,amp){ g.beginPath(); g.moveTo(x1+srnd(seed)*amp,y1+srnd(seed+1)*amp); g.quadraticCurveTo((x1+x2)/2+srnd(seed+2)*amp*1.5,(y1+y2)/2+srnd(seed+3)*amp*1.5,x2+srnd(seed+4)*amp,y2+srnd(seed+5)*amp); g.stroke(); }
+function buildMap(){
+  mapCv=document.createElement('canvas'); mapCv.width=COLS*T*DPR; mapCv.height=ROWS*T*DPR;
+  const g=mapCv.getContext('2d'); g.scale(DPR,DPR); g.lineCap='round'; g.lineJoin='round';
+  g.fillStyle='#efe9dc'; g.fillRect(0,0,COLS*T,ROWS*T);
+  // paper grain + floorboards
+  g.strokeStyle='rgba(60,50,40,.08)'; g.lineWidth=1;
+  for(let r=0;r<ROWS;r++){ for(let k=0;k<3;k++){ const y=(r+k/3)*T; sline(g,0,y,COLS*T,y,r*7+k,1.5);} }
+  g.fillStyle='rgba(0,0,0,.05)'; for(let i=0;i<900;i++){ g.fillRect(Math.random()*COLS*T,Math.random()*ROWS*T,1.5,1.5); }
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const ch=MAP[r][c], x=c*T, y=r*T, s=c*17+r*131;
+    if(ch==='#'){ g.fillStyle='#1d1a17'; g.fillRect(x-.5,y-.5,T+1,T+1);
+      g.strokeStyle='rgba(255,255,255,.06)'; g.lineWidth=1.5; for(let k=-1;k<3;k++){ sline(g,x+k*T/2.5,y+T,x+k*T/2.5+T/2,y,s+k,1); } }
+    if(ch==='T'){ g.fillStyle='#fff'; g.strokeStyle='#161412'; g.lineWidth=3; const i=T*.14;
+      g.fillRect(x+i,y+i,T-2*i,T-2*i); g.beginPath(); g.rect(x+i,y+i,T-2*i,T-2*i); g.stroke(); g.lineWidth=1.5;
+      for(let k=1;k<5;k++){ sline(g,x+i+k*(T-2*i)/5,y+i+3,x+i+3,y+i+k*(T-2*i)/5,s+k,1); } }
+    if(ch==='H'){ const i=T*.08; g.fillStyle='#fffdf8'; g.strokeStyle='#161412'; g.lineWidth=3.2;
+      g.fillRect(x+i,y+i,T-2*i,T-2*i);
+      sline(g,x+i,y+i,x+T-i,y+i,s,1.2); sline(g,x+T-i,y+i,x+T-i,y+T-i,s+9,1.2); sline(g,x+T-i,y+T-i,x+i,y+T-i,s+18,1.2); sline(g,x+i,y+T-i,x+i,y+i,s+27,1.2);
+      g.lineWidth=2.2; sline(g,x+T/2,y+i+2,x+T/2,y+T-i-2,s+40,.8);
+      g.fillStyle='#161412'; g.beginPath(); g.arc(x+T/2-T*.09,y+T/2,T*.04,0,7); g.arc(x+T/2+T*.09,y+T/2,T*.04,0,7); g.fill(); }
+  }
+  // wall edge marker lines
+  g.strokeStyle='#000'; g.lineWidth=3.5;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ if(MAP[r][c]!=='#') continue; const x=c*T,y=r*T,s=c*13+r*7;
+    if(r+1<ROWS&&MAP[r+1][c]!=='#') sline(g,x,y+T,x+T,y+T,s,1.3);
+    if(r>0&&MAP[r-1][c]!=='#') sline(g,x,y,x+T,y,s+3,1.3);
+    if(c+1<COLS&&MAP[r][c+1]!=='#') sline(g,x+T,y,x+T,y+T,s+6,1.3);
+    if(c>0&&MAP[r][c-1]!=='#') sline(g,x,y,x,y+T,s+9,1.3); }
+}
+
+// the creature, drawn like the sketch: tall rounded body, two slit eyes, a long mouth full of zigzag teeth
+function drawCreature(g,fx,fy,u,stretch,seedBase,wob){
+  const j=(n,a)=>rnd(seedBase+n)*a*(wob?1:0);
+  const w=u*0.95, h=u*2.3*stretch, top=fy-h, L=fx-w/2, R=fx+w/2;
+  g.save(); g.lineCap='round'; g.lineJoin='round';
+  // shadow
+  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(fx,fy+u*.05,w*.6,u*.16,0,0,7); g.fill();
+  // body
+  g.beginPath(); g.moveTo(L+j(1,1.5),fy);
+  g.lineTo(L+j(2,1.5),top+w*.55);
+  g.bezierCurveTo(L+j(3,1),top-w*.05,R+j(4,1),top-w*.05,R+j(5,1.5),top+w*.55);
+  g.lineTo(R+j(6,1.5),fy);
+  g.quadraticCurveTo(fx,fy+u*.12+j(7,2),L,fy);
+  g.fillStyle='#fffdf6'; g.fill(); g.strokeStyle='#0d0c0b'; g.lineWidth=Math.max(2.5,u*.075); g.stroke();
+  // little bump on top, like the drawing
+  g.beginPath(); g.moveTo(fx-w*.18,top+w*.03); g.quadraticCurveTo(fx,top-w*.06+j(8,1),fx+w*.18,top+w*.05); g.stroke();
+  // eyes
+  g.fillStyle='#0d0c0b'; const ey=top+w*.32, eh=w*.34, ew=w*.11;
+  for(const ex of [fx-w*.2,fx+w*.16]){ g.beginPath(); g.roundRect ? g.roundRect(ex-ew/2+j(ex,1),ey+j(ex+1,1),ew,eh,ew/2) : g.rect(ex-ew/2,ey,ew,eh); g.fill(); }
+  // mouth
+  const mt=top+w*.85, mb=fy-u*.12, mw=w*.5, ml=fx-mw/2+w*.02, mr=fx+mw/2+w*.02;
+  g.beginPath(); g.moveTo(ml,mb); g.lineTo(ml+j(20,1),mt+mw*.5); g.bezierCurveTo(ml,mt-mw*.15,mr,mt-mw*.15,mr+j(21,1),mt+mw*.5); g.lineTo(mr,mb);
+  g.fillStyle='#fffaf0'; g.fill(); g.lineWidth=Math.max(2,u*.06); g.stroke();
+  // teeth zigzags down both sides
+  g.lineWidth=Math.max(1.5,u*.04);
+  const n=Math.max(5,Math.round((mb-mt)/(u*.17))), tl=mw*.36;
+  for(const side of [0,1]){ g.beginPath();
+    for(let i=0;i<=n;i++){ const y=mt+mw*.3+(mb-mt-mw*.3)*i/n; const bx=side?mr:ml, dir=side?-1:1; const x=(i%2)?bx+dir*tl:bx+dir*2; if(i===0) g.moveTo(x+j(30+i+side*50,1),y); else g.lineTo(x+j(30+i+side*50,1),y+j(90+i,1)); }
+    g.stroke(); }
+  g.restore();
+}
+
+function drawPlayer(g,x,y,u){
+  const bob=Math.sin(P.step)*u*.03;
+  g.save(); g.lineCap='round'; g.strokeStyle='#0d0c0b'; g.lineWidth=Math.max(2,u*.06);
+  g.fillStyle='rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x,y+u*.25,u*.25,u*.08,0,0,7); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(x+rnd(500)*.6,y+bob,u*.27,0,7); g.fill(); g.stroke();
+  g.fillStyle='#0d0c0b'; g.beginPath(); g.arc(x-u*.09,y-u*.04+bob,u*.04,0,7); g.arc(x+u*.09,y-u*.04+bob,u*.04,0,7); g.fill();
+  g.beginPath(); g.arc(x,y+u*.1+bob,u*.05,0,7); g.stroke(); // nervous "o" mouth
+  g.restore();
+}
+
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#0b0a09'; ctx.fillRect(0,0,W,H);
+  const camX=P.x*T-W/2, camY=P.y*T-H/2;
+  ctx.drawImage(mapCv,-camX,-camY,COLS*T,ROWS*T);
+  const sx=x=>x*T-camX, sy=y=>y*T-camY;
+  // exit door
+  { const er=MAP.findIndex(r=>r.includes('E')), ec=MAP[er].indexOf('E'), x=sx(ec), y=sy(er);
+    ctx.save(); ctx.lineWidth=3; ctx.strokeStyle='#0d0c0b';
+    if(exitOpen){ ctx.fillStyle='#fff6c9'; ctx.fillRect(x,y,T,T); ctx.fillStyle='#0d0c0b'; ctx.font=`${T*.55}px 'Gochi Hand'`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('→',x+T/2,y+T/2); }
+    else { ctx.fillStyle='#8a7a66'; ctx.fillRect(x+2,y+2,T-4,T-4); ctx.strokeRect(x+2,y+2,T-4,T-4); ctx.fillStyle='#0d0c0b'; ctx.beginPath(); ctx.arc(x+T*.5,y+T*.45,T*.1,0,7); ctx.fill(); ctx.fillRect(x+T*.46,y+T*.45,T*.08,T*.2); }
+    ctx.restore(); }
+  // pages
+  for(const p of pages){ if(p.got) continue; const x=sx(p.x), y=sy(p.y)+Math.sin(performance.now()/300+p.seed)*2;
+    ctx.save(); ctx.translate(x,y); ctx.rotate(srnd(p.seed)*.3); ctx.fillStyle='#fff'; ctx.strokeStyle='#0d0c0b'; ctx.lineWidth=2;
+    ctx.fillRect(-T*.22,-T*.28,T*.44,T*.56); ctx.strokeRect(-T*.22,-T*.28,T*.44,T*.56);
+    ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(-T*.12,T*.15); ctx.lineTo(-T*.12,-T*.12); ctx.quadraticCurveTo(0,-T*.24,T*.12,-T*.12); ctx.lineTo(T*.12,T*.15); ctx.stroke();
+    ctx.fillStyle='#0d0c0b'; ctx.fillRect(-T*.07,-T*.12,T*.03,T*.07); ctx.fillRect(T*.04,-T*.12,T*.03,T*.07);
+    ctx.restore(); }
+  // player peeking from a wardrobe
+  if(P.hidden){ const x=sx(P.spot.c+.5), y=sy(P.spot.r+.5); ctx.fillStyle='#0d0c0b'; ctx.fillRect(x-T*.03,y-T*.3,T*.06,T*.25);
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y-T*.22,T*.025,0,7); ctx.arc(x,y-T*.12,T*.025,0,7); ctx.fill(); }
+  // depth-sort player and creature
+  const drawC=()=>drawCreature(ctx,sx(C.x),sy(C.y)+T*.25+Math.sin(C.bob)*T*.03,T,C.stretch,777,true);
+  const drawP=()=>{ if(!P.hidden) drawPlayer(ctx,sx(P.x),sy(P.y),T); };
+  if(C.y<P.y){ drawC(); drawP(); } else { drawP(); drawC(); }
+  // darkness
+  const px=sx(P.x), py=sy(P.y), rad=(P.hidden?1.7:3.4)*T*(1+Math.sin(performance.now()/90)*.012);
+  const gr=ctx.createRadialGradient(px,py,rad*.25,px,py,rad);
+  gr.addColorStop(0,'rgba(8,6,5,0)'); gr.addColorStop(.7,'rgba(8,6,5,.55)'); gr.addColorStop(1,'rgba(8,6,5,.9)');
+  ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
+  // its eyes in the dark
+  const cd=dist(C.x,C.y,P.x,P.y);
+  if(cd<11 && los(P.x,P.y,C.x,C.y)){ const fx=sx(C.x), fy=sy(C.y)+T*.25, w=T*.95, h=T*2.3*C.stretch, ey=fy-h+w*.32;
+    ctx.save(); ctx.globalAlpha=Math.min(1,(11-cd)/4)*0.85; ctx.fillStyle='#e8e2d4'; ctx.shadowColor='#fff'; ctx.shadowBlur=8;
+    ctx.fillRect(fx-w*.2-w*.055,ey,w*.11,w*.34); ctx.fillRect(fx+w*.16-w*.055,ey,w*.11,w*.34); ctx.restore(); }
+  // heartbeat vignette
+  if(cd<9 && pulse>0){ const k=(1-cd/9)*pulse*.55; const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);
+    vg.addColorStop(0,'rgba(140,0,0,0)'); vg.addColorStop(1,`rgba(140,0,0,${k})`); ctx.fillStyle=vg; ctx.fillRect(0,0,W,H); }
+  // joystick
+  if(joy){ ctx.save(); ctx.strokeStyle='rgba(241,236,225,.5)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(joy.ox,joy.oy,55,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(241,236,225,.5)'; ctx.beginPath(); ctx.arc(joy.ox+joy.dx*55,joy.oy+joy.dy*55,20,0,7); ctx.fill(); ctx.restore(); }
+}
+
+function drawArt(id,angry){ const c=document.getElementById(id), g=c.getContext('2d'); g.clearRect(0,0,c.width,c.height); drawCreature(g,80,245,95,angry?1.15:1,3,false); }
+
+// ---------- start ----------
+document.getElementById('startBtn').addEventListener('click',()=>{ initAudio(); try{AC&&AC.resume();}catch(e){} document.getElementById('title').classList.add('hidden'); reset(); state='play'; toast('Find the 6 drawings. Stay out of its sight.',2800); });
+document.getElementById('retryBtn').addEventListener('click',()=>{ try{AC&&AC.resume();}catch(e){} document.getElementById('overDark').classList.add('hidden'); reset(); state='play'; });
+addEventListener('resize',resize);
+resize(); reset(); drawArt('titleArt',false);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(state!=='title') render(); });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

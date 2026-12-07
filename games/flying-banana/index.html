@@ -1,0 +1,2381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Flying Banana</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#7fd3f7;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh}
+  #ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-family:'Fredoka',system-ui,sans-serif;color:#fff;text-align:center}
+  .panel{background:rgba(40,30,10,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:20px 26px;border-radius:22px;pointer-events:auto;max-width:90vw;box-sizing:border-box}
+  h1{margin:0 0 6px;font-size:clamp(38px,9vw,64px);font-weight:700;color:#ffe14d;text-shadow:0 4px 0 #b8860b,0 7px 14px rgba(0,0,0,.3);letter-spacing:1px}
+  p{margin:6px 0;font-size:18px;font-weight:500;text-shadow:0 2px 3px rgba(0,0,0,.35)}
+  .small{font-size:15px;opacity:.92}
+  .wallet{font-size:20px;font-weight:700}
+  button{font-family:inherit;font-size:22px;font-weight:700;color:#5a3d00;background:#ffe14d;border:0;border-radius:999px;padding:12px 30px;box-shadow:0 5px 0 #b8860b;cursor:pointer}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+  button:disabled{opacity:.45;cursor:default}
+  button.alt{background:#fff;box-shadow:0 5px 0 #c9b98a}
+  .row{display:flex;gap:12px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  .big{font-size:56px;font-weight:700;margin:4px 0;color:#ffe14d;text-shadow:0 3px 0 #b8860b}
+  .hidden{display:none!important}
+  #mute{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;pointer-events:auto;margin:0;font-size:18px;padding:8px 12px;box-shadow:0 3px 0 #b8860b}
+  #shakeBtn{position:fixed;left:14px;bottom:max(12px,env(safe-area-inset-bottom));width:70px;height:70px;padding:0;border-radius:50%;font-size:30px;background:#ff8cc6;box-shadow:0 5px 0 #c2407f;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1}
+  #shakeBtn span{font-size:14px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  #shakeBtn.busy{opacity:.5}
+  .shop{width:min(92vw,440px);max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;padding:16px;text-align:left;background:rgba(40,30,10,.72)}
+  .shopHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .shopHead b{font-size:26px;color:#ffe14d;text-shadow:0 2px 0 #b8860b}
+  .shopBody{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;margin:8px -6px 4px;padding:0 6px}
+  .sec{font-weight:700;color:#ffe14d;margin:12px 0 6px;font-size:18px}
+  .item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.13);border-radius:14px;padding:10px;margin-bottom:8px}
+  .item .ic{font-size:28px;width:44px;text-align:center;flex:none}
+  .item canvas{width:72px;height:48px;flex:none}
+  .item .tx{flex:1;min-width:0}
+  .item .nm{font-weight:700;font-size:17px}
+  .item .ds{font-size:13px;opacity:.9;line-height:1.3}
+  .item .pips{color:#ffe14d;letter-spacing:2px;font-size:13px}
+  .item button{margin:0;font-size:15px;padding:8px 14px;box-shadow:0 3px 0 #b8860b;flex:none;white-space:nowrap}
+  #closeShop,#closeLevels{align-self:center;margin-top:8px}
+  .item .btns{display:flex;gap:6px;flex:none}
+  .item .btns button{padding:8px 10px}
+  .edbar{position:fixed;left:0;right:0;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px;font-family:'Fredoka',system-ui,sans-serif;color:#fff;background:rgba(40,30,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:5}
+  #edTop{top:0;padding-top:max(8px,env(safe-area-inset-top));padding-right:64px}
+  #edBar{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .edbar button,#edSettings button{font-size:15px;padding:8px 12px;box-shadow:0 3px 0 #b8860b}
+  .edbar button.tool,#edSettings button.opt{background:#fff;box-shadow:0 3px 0 #c9b98a}
+  .edbar button.tool.on,#edSettings button.opt.on{background:#ffe14d;box-shadow:0 3px 0 #b8860b;outline:3px solid #fff}
+  input.txt,textarea.txt{font-family:'Fredoka',system-ui,sans-serif;font-size:16px;font-weight:500;border:0;border-radius:12px;padding:8px 12px;color:#3a2a00;-webkit-user-select:text;user-select:text;touch-action:auto;box-sizing:border-box}
+  #edName{width:min(38vw,190px);border-radius:999px;font-weight:700}
+  #edSettings{position:fixed;left:50%;transform:translateX(-50%);bottom:130px;z-index:6;font-family:'Fredoka',system-ui,sans-serif;color:#fff;background:rgba(40,30,10,.85);border-radius:18px;padding:14px;width:min(92vw,360px);box-sizing:border-box}
+  #edSettings .lbl{font-weight:700;margin:6px 0 4px}
+  #edSettings .seg{display:flex;gap:6px;flex-wrap:wrap}
+  #shareBox textarea{width:100%;height:70px;resize:none;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="start" class="panel">
+    <h1>Flying Banana</h1>
+    <p>Tap, click or press Space to flap.</p>
+    <p class="small">⭐ Points buy upgrades. 🍌 Bananas buy skins, fruit and milkshakes.<br>Every 🥤 milkshake is an extra life: when you crash,<br>one is drunk automatically and you keep flying!</p>
+    <p class="wallet"></p>
+    <p id="bestStart"></p>
+    <div class="row"><button id="playBtn">Play</button><button id="shopBtn1" class="alt">🛒 Shop</button><button id="bossBtn1" class="alt bossBtn">👑 Boss</button></div>
+    <p class="small bossHint hidden"></p>
+    <div class="row"><button id="coopBtn" class="alt" style="font-size:17px;padding:10px 20px">👤 1 Player</button></div>
+    <p class="small hidden" id="coopHint">👥 P1: tap the left side or press Space · P2: tap the right side or press ↑</p>
+    <div class="row"><button id="levelsBtn" class="alt" style="font-size:17px;padding:10px 20px">🛠️ My Levels</button><button id="resetBtn" class="alt" style="font-size:15px;padding:8px 18px;box-shadow:0 3px 0 #c9b98a">🔄 Restart whole game</button></div>
+  </div>
+  <div id="levels" class="panel shop hidden">
+    <div class="shopHead"><b>My Levels</b><button id="newLevelBtn" style="font-size:16px;padding:8px 14px;box-shadow:0 3px 0 #b8860b">➕ New level</button></div>
+    <div class="shopBody" id="levelsBody"></div>
+    <div id="shareBox" class="hidden" style="margin-top:6px">
+      <p class="small" id="shareMsg" style="margin:4px 0">Send this code to a friend:</p>
+      <textarea id="shareCode" class="txt" readonly></textarea>
+    </div>
+    <div class="item" style="margin-top:6px"><input id="codeIn" class="txt" style="flex:1;min-width:0" placeholder="Paste a level code here"><button id="loadCodeBtn">📥 Load</button></div>
+    <p class="small hidden" id="codeMsg" style="margin:2px 0"></p>
+    <button id="closeLevels">Back</button>
+  </div>
+  <div id="confirm" class="panel hidden">
+    <p style="font-size:24px;font-weight:700">Restart the whole game?</p>
+    <p class="small">This deletes all your points, bananas, milkshakes,<br>upgrades, fruit, skins and best score.<br>You start again from zero. (Your own levels are kept.)</p>
+    <div class="row"><button id="doReset" style="background:#ff6b6b;color:#fff;box-shadow:0 5px 0 #b33">Yes, restart</button><button id="cancelReset" class="alt">Cancel</button></div>
+  </div>
+  <div id="over" class="panel hidden">
+    <p id="overTitle" style="font-size:26px;font-weight:700">Splat!</p>
+    <p>Score</p>
+    <div class="big" id="finalScore">0</div>
+    <p id="levelOver"></p>
+    <p id="runPoints"></p>
+    <p id="runBananas"></p>
+    <p id="bestOver"></p>
+    <p class="wallet"></p>
+    <div class="row"><button id="againBtn">Fly again</button><button id="shopBtn2" class="alt">🛒 Shop</button><button id="bossBtn2" class="alt bossBtn">👑 Boss</button><button id="editBtn" class="alt hidden">✏️ Edit level</button><button id="menuBtn" class="alt">🏠 Menu</button></div>
+    <p class="small bossHint hidden"></p>
+  </div>
+  <div id="worldPick" class="panel shop hidden">
+    <div class="shopHead"><b>Choose a world</b></div>
+    <div class="shopBody" id="worldBody"></div>
+    <button id="closeWorld" style="align-self:center;margin-top:8px">Back</button>
+  </div>
+  <div id="bossPick" class="panel shop hidden">
+    <div class="shopHead"><b>Choose a boss</b></div>
+    <div class="shopBody" id="bossBody"></div>
+    <button id="closeBoss" style="align-self:center;margin-top:8px">Back</button>
+  </div>
+  <div id="shop" class="panel shop hidden">
+    <div class="shopHead"><b>Banana Shop</b><span class="wallet"></span></div>
+    <div class="shopBody" id="shopBody"></div>
+    <button id="closeShop">Back</button>
+  </div>
+</div>
+<button id="mute" aria-label="Toggle sound">🔊</button>
+<div id="edTop" class="edbar hidden">
+  <button id="edBack">⬅ Back</button>
+  <input id="edName" class="txt" maxlength="24" placeholder="Level name">
+  <button id="edGear" class="tool">⚙️</button>
+  <button id="edTest">▶ Test</button>
+  <button id="edSave">💾 Save</button>
+</div>
+<div id="edBar" class="edbar hidden">
+  <button id="edLeft">◀</button>
+  <button class="tool" data-tool="pipe">🎋 Bamboo</button>
+  <button class="tool" data-tool="monster">👾 Monster</button>
+  <button class="tool" data-tool="turret">🔫 Turret</button>
+  <button class="tool" data-tool="star">⭐ Star</button>
+  <button class="tool" data-tool="banana">🍌 Banana</button>
+  <button class="tool" data-tool="erase">🧽 Erase</button>
+  <button id="edRight">▶</button>
+</div>
+<div id="edSettings" class="hidden">
+  <div class="lbl">Speed</div>
+  <div class="seg"><button class="opt" data-set="speed" data-v="0">🐢 Slow</button><button class="opt" data-set="speed" data-v="1">Normal</button><button class="opt" data-set="speed" data-v="2">🚀 Fast</button></div>
+  <div class="lbl">Bamboo gaps</div>
+  <div class="seg"><button class="opt" data-set="gap" data-v="0">Big</button><button class="opt" data-set="gap" data-v="1">Medium</button><button class="opt" data-set="gap" data-v="2">Small</button></div>
+  <div class="lbl">Wobbly bamboo</div>
+  <div class="seg"><button class="opt" data-set="wobble" data-v="0">Off</button><button class="opt" data-set="wobble" data-v="1">On</button></div>
+  <div class="lbl">Boss at the end</div>
+  <div class="seg"><button class="opt" data-set="boss" data-v="0">None</button><button class="opt" data-set="boss" data-v="1">👑 King</button><button class="opt" data-set="boss" data-v="2">🐍 Snake</button><button class="opt" data-set="boss" data-v="3">🤖 Machine</button></div>
+  <div class="row" style="margin-top:12px"><button id="edClear" style="background:#ff6b6b;color:#fff;box-shadow:0 3px 0 #b33">🗑️ Clear all</button><button id="edDone">Done</button></div>
+</div>
+<script>
+(() => {
+const cv = document.getElementById('c');
+const mainCtx = cv.getContext('2d');
+let ctx = mainCtx;
+const H = 640; // logical height
+let W = 360, scale = 1, dpr = 1;
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  scale = vh / H;
+  W = Math.max(320, vw / scale);
+  cv.width = Math.round(vw * dpr);
+  cv.height = Math.round(vh * dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- save data ----------
+const SAVE_KEY = 'flyingBananaSave';
+const newSave = () => ({ best: 0, points: 0, bananas: 3, shakes: 0, up: { magnet: 0, peel: 0, shake: 0, lucky: 0 },
+             fruits: { kiwi: false, strawberry: false, blueberry: false }, skins: ['classic'], skin: 'classic', bossWins: 0,
+             bossBeat: { king: 0, snake: 0, machine: 0 }, coop: false });
+let save = newSave();
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) {
+    const o = JSON.parse(raw);
+    save = { ...save, ...o, up: { ...save.up, ...(o.up || {}) }, fruits: { ...save.fruits, ...(o.fruits || {}) },
+             bossBeat: { ...save.bossBeat, ...(o.bossBeat || {}) } };
+    if (!o.bossBeat && o.bossWins) save.bossBeat.king = o.bossWins;
+  } else {
+    const b = parseInt(localStorage.getItem('flyingBananaBest') || '0', 10);
+    if (b) save.best = b;
+  }
+} catch(e){}
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+
+const UPGRADES = [
+  { id:'magnet', icon:'🧲', name:'Banana Magnet', desc:'Pulls nearby bananas and stars to you. Bigger reach each level.', costs:[20,50,100] },
+  { id:'peel',   icon:'🛡️', name:'Thick Peel',    desc:'Start every run with +1 extra life per level.', costs:[30,80] },
+  { id:'shake',  icon:'⏱️', name:'Bigger Shakes', desc:'After a milkshake saves you, you stay safe 1 second longer per level.', costs:[25,60,120] },
+  { id:'lucky',  icon:'🍀', name:'Lucky Bunch',   desc:'More bananas appear while you fly.', costs:[40,100] }
+];
+const FRUITS = [
+  { id:'kiwi',       icon:'🥝', name:'Kiwi',       desc:'After a milkshake saves you, you stay safe 2 seconds longer.', cost:15 },
+  { id:'strawberry', icon:'🍓', name:'Strawberry', desc:'Every milkshake gives 2 extra lives instead of 1.', cost:30 },
+  { id:'blueberry',  icon:'🫐', name:'Blueberry',  desc:'Double points while a milkshake keeps you safe.', cost:50 }
+];
+const SKINS = [
+  { id:'classic', name:'Normal',  cost:0 },
+  { id:'spotty',  name:'Spotty',  cost:20 },
+  { id:'choco',   name:'Choco-dipped', cost:50 },
+  { id:'golden',  name:'Golden',  cost:100 },
+  { id:'diamond', name:'Diamond', cost:200 }
+];
+const bossUnlocked = () => UPGRADES.every(u => save.up[u.id] >= u.costs.length);
+const shakeTime = () => 2 + save.up.shake + (save.fruits.kiwi ? 2 : 0);
+
+// ---------- sound ----------
+let actx = null, muted = false;
+function ensureAudio(){
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  if (actx && actx.state === 'suspended') actx.resume().catch(()=>{});
+}
+function tone(freq, dur, type='sine', vol=0.15, slide=0){
+  if (muted || !actx) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(actx.destination);
+  o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  flap(){ tone(520, .12, 'triangle', .12, 260); },
+  point(){ tone(880, .08, 'square', .06); setTimeout(()=>tone(1320,.1,'square',.06),70); },
+  star(){ [988,1318,1568].forEach((f,i)=>setTimeout(()=>tone(f,.12,'triangle',.1),i*60)); },
+  banana(){ tone(660,.08,'triangle',.12); setTimeout(()=>tone(990,.12,'triangle',.12),60); },
+  hit(){ tone(220, .35, 'sawtooth', .12, -160); },
+  level(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.16,'triangle',.11),i*90)); },
+  shoot(){ tone(300, .1, 'square', .05, -150); },
+  slurp(){ tone(300,.5,'sawtooth',.06,500); setTimeout(()=>[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,.15,'square',.07),i*70)),350); },
+  pow(){ tone(160,.15,'square',.1,-80); tone(900,.1,'triangle',.08,400); },
+  shield(){ tone(400,.25,'triangle',.12,-200); },
+  buy(){ [660,880,1320].forEach((f,i)=>setTimeout(()=>tone(f,.1,'triangle',.1),i*60)); },
+  nope(){ tone(180,.15,'square',.06); },
+  pew(){ tone(1200,.05,'square',.025,-500); },
+  bossHit(){ tone(140,.06,'square',.05); },
+  boom(){ tone(90,.5,'sawtooth',.14,-50); tone(60,.6,'square',.1,-20); },
+  chomp(){ tone(140,.12,'square',.14,-60); setTimeout(()=>tone(110,.12,'square',.14,-50),130); },
+  gulp(){ tone(260,.45,'sine',.18,-200); },
+  spit(){ tone(500,.18,'sawtooth',.1,500); },
+  pop(){ tone(900,.08,'square',.14,-600); setTimeout(()=>tone(1400,.14,'triangle',.12,300),60); },
+  win(){ [523,659,784,1046,1318,1568].forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.12),i*110)); }
+};
+const muteBtn = document.getElementById('mute');
+muteBtn.addEventListener('click', e => { e.stopPropagation(); muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; });
+
+const LEVELS = [
+  { n:1, at:0,  name:'Bamboo Grove', sub:'Fly through the gaps' },
+  { n:2, at:10, name:'Monster Swarm', sub:'Dodge the Grumblebugs!' },
+  { n:3, at:25, name:'Turret Alley', sub:'The bamboo shoots back!' },
+  { n:4, at:45, name:'Wobble Woods', sub:'Now the bamboo moves!' }
+];
+
+// ---------- worlds ----------
+const WORLDS = {
+  meadow:  { name: 'Normal World',  icon: '🌳', boss: 'king',    speed: 0,
+             levels: ['Bamboo Grove', 'Monster Swarm', 'Turret Alley', 'Wobble Woods'],
+             subs: ['Fly through the gaps', 'Dodge the Grumblebugs!', 'The bamboo shoots back!', 'Now the bamboo moves!'],
+             desc: 'Sunny bamboo meadow.' },
+  jungle:  { name: 'Jungle World',  icon: '🌴', boss: 'snake',   speed: 15,
+             levels: ['Jungle Edge', 'Bug Jungle', 'Coconut Cannons', 'Swinging Trees'],
+             subs: ['Fly between the trees', 'Watch out for jungle bugs!', 'Coconut cannons!', 'The trees are swinging!'],
+             desc: 'Dark jungle with trees, vines and jungle bugs.' },
+  factory: { name: 'Factory World', icon: '🏭', boss: 'machine', speed: 30,
+             levels: ['Loading Bay', 'Drone Zone', 'Turret Factory', 'Moving Pipes'],
+             subs: ['Fly between the pipes', 'Drones everywhere!', 'The pipes shoot back!', 'The pipes are moving!'],
+             desc: 'Smoky factory with metal pipes and drones.' }
+};
+const WORLD_ORDER = ['meadow', 'jungle', 'factory'];
+const WORLD_LV_AT = [0, 8, 18, 28], WORLD_BOSS_AT = 40;
+const BOSS_WORLD = { king: 'meadow', snake: 'jungle', machine: 'factory' };
+let world = 'meadow', bossComing = false, scrollX = 0, newlyUnlocked = null;
+const isRun = () => mode === 'normal' || mode === 'world';
+function theme(){
+  if (state === 'menu' || state === 'editor') return 'meadow';
+  if (mode === 'world') return world;
+  if (mode === 'boss') return BOSS_WORLD[bossType] || 'meadow';
+  return 'meadow';
+}
+function levelList(){
+  if (mode !== 'world') return LEVELS;
+  const Wd = WORLDS[world];
+  return WORLD_LV_AT.map((at, i) => ({ n: i + 1, at, name: Wd.levels[i], sub: Wd.subs[i] }));
+}
+function worldUnlocked(w){
+  const i = WORLD_ORDER.indexOf(w);
+  return i === 0 || (save.bossBeat[WORLDS[WORLD_ORDER[i - 1]].boss] || 0) > 0;
+}
+const bossAvailable = k => bossUnlocked() || (save.bossBeat[k] || 0) > 0;
+
+// ---------- state ----------
+const GRAV = 1500, FLAP = -430, GAP_START = 190, GAP_MIN = 145;
+let state = 'menu'; // menu | play | dying | over
+let banana, pipes, pickups, particles, clouds, hills, score, speed, spawnDist, time, groundX, shake, flash;
+let monsters = [], bullets = [], popups = [], level = 1, banner = null;
+let shield = 0, boost = 0, boostMax = 5, grace = 0, runBananas = 0, overT = 0;
+let mode = 'normal', boss = null, shots = [], fireT = 0, pickT = 0, winT = 0, won = false;
+let fturrets = [], eat = null, eatenDeath = false;
+// ---------- players (1 or 2 for co-op) ----------
+let coop = !!save.coop, players = [], curP = null, tgtIdx = 0, tgtT = 0, eatenP = null;
+function mkPlayer(id, b){ return { id, b, shield: save.up.peel, grace: 0, boost: 0, boostMax: 5, eat: null, fireT: 0.6, alive: true, falling: false, organs: [], bites: 0 }; }
+// the game code works on "the banana"; for co-op each player's banana is swapped in turn
+function swapIn(p){ curP = p; banana = p.b; shield = p.shield; grace = p.grace; boost = p.boost; boostMax = p.boostMax; eat = p.eat; fireT = p.fireT; }
+function swapOut(p){ p.shield = shield; p.grace = grace; p.boost = boost; p.boostMax = boostMax; p.eat = eat; p.fireT = fireT; }
+const alivePlayers = () => players.filter(p => p.alive);
+function eachAlive(fn){
+  for (const p of players) {
+    if (!p.alive) continue;
+    swapIn(p); fn(p); swapOut(p);
+    if (state !== 'play') return;
+  }
+}
+function flapP(p){ if (!p || !p.alive) return; const keep = banana; banana = p.b; flap(); banana = keep; }
+const ORGANS = {
+  slime: { title: 'EWW, SLIME!', text: 'Covered in stomach slime!', c: 'rgba(120,220,80,' },
+  acid:  { title: 'SIZZLE!',     text: 'Stomach acid made you brown!', c: 'rgba(150,100,40,' },
+  venom: { title: 'BLEH!',       text: 'Snake venom turned you purple!', c: 'rgba(170,90,230,' }
+};
+function addOrgan(p){
+  const left = Object.keys(ORGANS).filter(k => !p.organs.includes(k));
+  if (!left.length) return;
+  const k = left[Math.floor(Math.random() * left.length)];
+  p.organs.push(k);
+  banner = { t: 0, title: ORGANS[k].title, name: (coop ? `P${p.id}: ` : '') + ORGANS[k].text, sub: 'That came from the snake\'s tummy!' };
+}
+
+function levelBanner(lv){ return { t: 0, title: `LEVEL ${lv.n}`, name: lv.name, sub: lv.sub }; }
+function reset(m){
+  mode = m || 'normal';
+  banana = { x: W*0.3, y: H*0.42, vy: 0, rot: 0, wing: 0 };
+  pipes = []; pickups = []; particles = []; monsters = []; bullets = []; popups = []; shots = [];
+  level = 1; banner = levelBanner(levelList()[0]);
+  bossComing = false; newlyUnlocked = null;
+  if (mode === 'world') banner.name = `${WORLDS[world].icon} ${banner.name}`;
+  score = 0; speed = 170; spawnDist = 100; groundX = 0; shake = 0; flash = 0;
+  shield = save.up.peel; boost = 0; grace = 0; runBananas = 0;
+  fireT = 0; pickT = 1.5; winT = 0; won = false; boss = null; fturrets = []; eat = null; eatenDeath = false;
+  if (mode === 'boss') {
+    boss = makeBoss(bossType);
+    banner = { t: 0, title: 'BOSS FIGHT', name: BOSSES[bossType].name, sub: BOSSES[bossType].sub };
+  }
+  if (mode === 'custom' && customLevel) {
+    const o = buildLevel(customLevel, banana.x);
+    pipes = o.pipes; monsters = o.monsters; pickups = o.pickups;
+    finishAt = levelEnd(customLevel); customDist = 0;
+    speed = SPEEDS[customLevel.speed] || SPEEDS[1];
+    banner = { t: 0, title: 'GO!', name: customLevel.name,
+      sub: customLevel.boss ? `Reach the flag, then beat ${BOSSES[BOSS_ORDER[customLevel.boss]].name}!` : 'Reach the finish flag! 🏁' };
+  }
+  players = [mkPlayer(1, banana)];
+  if (coop) {
+    banana.y = H*0.36;
+    players.push(mkPlayer(2, { x: banana.x, y: H*0.54, vy: 0, rot: 0, wing: 0 }));
+    banner = Object.assign({}, banner, { sub: 'P1 taps left · P2 taps right' });
+  }
+  tgtIdx = 0; tgtT = 0; eatenP = null;
+  swapIn(players[0]);
+}
+function addScore(n){
+  const mult = boost > 0 && save.fruits.blueberry ? 2 : 1;
+  score += n * mult;
+  return n * mult;
+}
+function initScenery(){
+  clouds = Array.from({length:7}, () => ({ x: Math.random()*1400, y: 40+Math.random()*220, s: .6+Math.random()*.8 }));
+  hills = Array.from({length:10}, (_,i) => ({ x: i*180, h: 70+Math.random()*80, w: 160+Math.random()*120 }));
+}
+time = 0; initScenery(); reset();
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const elStart = $('start'), elOver = $('over'), elShop = $('shop');
+let shopReturn = null;
+function refreshUI(){
+  document.querySelectorAll('.wallet').forEach(e => e.textContent = `⭐ ${save.points}   🍌 ${save.bananas}   🥤 ${save.shakes}`);
+  document.querySelectorAll('.bossBtn').forEach(e => e.textContent = ['king', 'snake', 'machine'].some(bossAvailable) ? '👑 Boss' : '🔒 Boss');
+  $('coopBtn').textContent = coop ? '👥 2 Players (co-op)' : '👤 1 Player';
+  $('coopHint').classList.toggle('hidden', !coop);
+  $('bestStart').textContent = save.best ? `Best: ${save.best}` : '';
+}
+refreshUI();
+function startGame(m){
+  ensureAudio();
+  reset(m);
+  document.querySelectorAll('.bossHint').forEach(e => e.classList.add('hidden'));
+  state = 'play';
+  elStart.classList.add('hidden'); elOver.classList.add('hidden'); elShop.classList.add('hidden');
+  refreshUI();
+  players.forEach(flapP);
+}
+function stopTap(el){ el.addEventListener('pointerdown', e => e.stopPropagation()); }
+[muteBtn, elShop, $('confirm'), $('playBtn'), $('againBtn'), $('shopBtn1'), $('shopBtn2'), $('bossBtn1'), $('bossBtn2'), $('menuBtn'), $('resetBtn')].forEach(stopTap);
+$('coopBtn').addEventListener('click', () => {
+  coop = !coop; save.coop = coop; persist(); sfx.flap(); refreshUI();
+});
+stopTap($('coopBtn'));
+$('menuBtn').addEventListener('click', () => {
+  state = 'menu'; boss = null; won = false; ed = null; mode = 'normal';
+  pipes = []; pickups = []; monsters = []; bullets = []; shots = []; particles = [];
+  elOver.classList.add('hidden'); elStart.classList.remove('hidden');
+  document.querySelectorAll('.bossHint').forEach(e => e.classList.add('hidden'));
+  refreshUI();
+});
+$('resetBtn').addEventListener('click', () => { elStart.classList.add('hidden'); $('confirm').classList.remove('hidden'); });
+$('cancelReset').addEventListener('click', () => { $('confirm').classList.add('hidden'); elStart.classList.remove('hidden'); });
+$('doReset').addEventListener('click', () => {
+  save = newSave();
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('flyingBananaBest'); } catch(e){}
+  persist(); sfx.boom();
+  $('confirm').classList.add('hidden'); elStart.classList.remove('hidden');
+  document.querySelectorAll('.bossHint').forEach(e => e.classList.add('hidden'));
+  refreshUI();
+});
+let worldPickReturn = null;
+function openWorldPick(from){
+  ensureAudio();
+  worldPickReturn = from; from.classList.add('hidden');
+  $('worldPick').classList.remove('hidden');
+  const items = WORLD_ORDER.map((k, i) => {
+    const Wd = WORLDS[k], B = BOSSES[Wd.boss], open = worldUnlocked(k), beat = save.bossBeat[Wd.boss] || 0;
+    const lock = i > 0 ? `Beat ${BOSSES[WORLDS[WORLD_ORDER[i-1]].boss].name} in the ${WORLDS[WORLD_ORDER[i-1]].name} to unlock.` : '';
+    return `<div class="item"><div class="ic">${open ? Wd.icon : '🔒'}</div><div class="tx"><div class="nm">${i + 1}. ${Wd.name}</div>
+      <div class="ds">${Wd.desc} 4 levels, then the boss: ${B.icon} ${B.name}.${open ? '' : '<br>' + lock}</div>
+      <div class="pips">${beat ? `✅ Boss beaten ${beat}×` : open ? 'Boss not beaten yet' : 'Locked'}</div></div>
+      ${open ? `<button data-world="${k}">Play</button>` : '<button disabled>🔒</button>'}</div>`;
+  });
+  items.push(`<div class="item"><div class="ic">♾️</div><div class="tx"><div class="nm">Endless</div>
+    <div class="ds">The classic run that never ends. How far can you get?</div><div class="pips">Best: ${save.best}</div></div>
+    <button data-world="endless">Play</button></div>`);
+  $('worldBody').innerHTML = items.join('');
+}
+$('worldBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-world]'); if (!b) return;
+  $('worldPick').classList.add('hidden');
+  if (b.dataset.world === 'endless') startGame('normal');
+  else { world = b.dataset.world; startGame('world'); }
+});
+$('closeWorld').addEventListener('click', () => { $('worldPick').classList.add('hidden'); worldPickReturn.classList.remove('hidden'); });
+stopTap($('worldPick'));
+$('playBtn').addEventListener('click', () => openWorldPick(elStart));
+$('againBtn').addEventListener('click', () => startGame(mode));
+let bossPickReturn = null;
+function openBossPick(from){
+  bossPickReturn = from; from.classList.add('hidden');
+  $('bossPick').classList.remove('hidden');
+  $('bossBody').innerHTML = ['king', 'snake', 'machine'].map(k => {
+    const B = BOSSES[k], w = save.bossBeat[k] || 0, ok = bossAvailable(k), Wd = WORLDS[BOSS_WORLD[k]];
+    return `<div class="item"><div class="ic">${ok ? B.icon : '🔒'}</div><div class="tx"><div class="nm">${B.name}</div>
+      <div class="ds">${B.desc}${ok ? '' : `<br>Beat him in the ${Wd.icon} ${Wd.name} first.`}</div><div class="pips">${w ? `Beaten ${w}× 🏆` : 'Not beaten yet'} · reward +100 🍌</div></div>
+      ${ok ? `<button data-boss="${k}">Fight!</button>` : '<button disabled>🔒</button>'}</div>`;
+  }).join('');
+}
+$('bossBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-boss]'); if (!b) return;
+  bossType = b.dataset.boss;
+  $('bossPick').classList.add('hidden');
+  startGame('boss');
+});
+$('closeBoss').addEventListener('click', () => { $('bossPick').classList.add('hidden'); bossPickReturn.classList.remove('hidden'); });
+stopTap($('bossPick'));
+document.querySelectorAll('.bossBtn').forEach(b => b.addEventListener('click', () => {
+  if (['king', 'snake', 'machine'].some(bossAvailable)) { ensureAudio(); openBossPick(b.id === 'bossBtn2' ? elOver : elStart); return; }
+  sfx.nope();
+  const done = UPGRADES.reduce((a,u) => a + save.up[u.id], 0), total = UPGRADES.reduce((a,u) => a + u.costs.length, 0);
+  document.querySelectorAll('.bossHint').forEach(e => { e.textContent = `🔒 Beat a boss in its world (press Play), or max out every upgrade (${done}/${total}), to fight bosses here.`; e.classList.remove('hidden'); });
+}));
+function openShop(from){
+  shopReturn = from; from.classList.add('hidden');
+  elShop.classList.remove('hidden'); renderShop();
+}
+$('shopBtn1').addEventListener('click', () => { ensureAudio(); openShop(elStart); });
+$('shopBtn2').addEventListener('click', () => { ensureAudio(); openShop(elOver); });
+$('closeShop').addEventListener('click', () => { elShop.classList.add('hidden'); shopReturn.classList.remove('hidden'); refreshUI(); });
+
+// ---------- shop ----------
+function renderShop(){
+  refreshUI();
+  const body = $('shopBody');
+  const pips = (lv, max) => '●'.repeat(lv) + '○'.repeat(max - lv);
+  const done = UPGRADES.reduce((a,u) => a + save.up[u.id], 0), total = UPGRADES.reduce((a,u) => a + u.costs.length, 0);
+  const lives = save.fruits.strawberry ? 2 : 1;
+  let html = `<div class="sec">👑 Bosses: King Grumble, the Snake and the Machine</div>
+    <div class="item"><div class="ic">${bossUnlocked() ? '👑' : '🔒'}</div><div class="tx"><div class="nm">${bossUnlocked() ? 'Unlocked!' : 'Locked'}</div>
+    <div class="ds">${bossUnlocked() ? 'Press the 👑 Boss button on the main screen and pick one of the 3 bosses. Each win gives +100 🍌.' + (save.bossWins ? ` Wins: ${save.bossWins}` : '') : 'Each world ends with its boss: press Play to reach them. Or max out every upgrade below to fight all 3 bosses any time.'}</div>
+    <div class="pips">Upgrades: ${pips(done, total)}</div></div></div>
+    <div class="sec">⬆️ Upgrades · cost ⭐ points</div>`;
+  UPGRADES.forEach(u => {
+    const lv = save.up[u.id], max = u.costs.length, cost = u.costs[lv];
+    const btn = lv >= max ? `<button disabled>MAX</button>`
+      : `<button data-act="up" data-id="${u.id}" ${save.points >= cost ? '' : 'disabled'}>${cost} ⭐</button>`;
+    html += `<div class="item"><div class="ic">${u.icon}</div><div class="tx"><div class="nm">${u.name}</div>
+      <div class="ds">${u.desc}</div><div class="pips">${pips(lv, max)}</div></div>${btn}</div>`;
+  });
+  html += `<div class="sec">🥤 Milkshake Bar · cost 🍌</div>
+    <div class="item"><div class="ic">🥤</div><div class="tx"><div class="nm">Blend a milkshake</div>
+    <div class="ds">Turn 1 🍌 into 1 🥤 (you need at least 2 🍌). Each milkshake is ${lives > 1 ? '2 extra lives' : 'an extra life'}: when you crash it's drunk automatically, and you're safe for ${shakeTime()} seconds.</div>
+    <div class="pips">You have ${save.shakes} 🥤</div></div>
+    <button data-act="blend" ${save.bananas >= 2 ? '' : 'disabled'}>Blend 1 🍌</button></div>`;
+  FRUITS.forEach(f => {
+    const own = save.fruits[f.id];
+    const btn = own ? `<button disabled>Added ✓</button>`
+      : `<button data-act="fruit" data-id="${f.id}" ${save.bananas >= f.cost ? '' : 'disabled'}>${f.cost} 🍌</button>`;
+    html += `<div class="item"><div class="ic">${f.icon}</div><div class="tx"><div class="nm">${f.name}</div>
+      <div class="ds">${f.desc}</div></div>${btn}</div>`;
+  });
+  html += `<div class="sec">🎨 Banana Skins · cost 🍌</div>`;
+  SKINS.forEach(s => {
+    const owned = save.skins.includes(s.id), worn = save.skin === s.id;
+    const btn = worn ? `<button disabled>Wearing</button>`
+      : owned ? `<button data-act="wear" data-id="${s.id}">Wear</button>`
+      : `<button data-act="skin" data-id="${s.id}" ${save.bananas >= s.cost ? '' : 'disabled'}>${s.cost} 🍌</button>`;
+    html += `<div class="item"><canvas data-skin="${s.id}" width="144" height="96"></canvas><div class="tx"><div class="nm">${s.name}</div></div>${btn}</div>`;
+  });
+  body.innerHTML = html;
+  body.querySelectorAll('canvas[data-skin]').forEach(c => {
+    const pc = c.getContext('2d');
+    pc.setTransform(2,0,0,2,0,0);
+    ctx = pc;
+    drawBanana({ x: 36, y: 28, rot: 0.08, wing: 0.4 }, c.dataset.skin, false, false);
+    ctx = mainCtx;
+  });
+}
+$('shopBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  if (act === 'blend' && save.bananas >= 2) { save.bananas--; save.shakes++; sfx.slurp(); }
+  else if (act === 'up') {
+    const u = UPGRADES.find(x => x.id === id), cost = u.costs[save.up[id]];
+    if (cost == null || save.points < cost) { sfx.nope(); return; }
+    save.points -= cost; save.up[id]++; sfx.buy();
+    if (bossUnlocked()) { sfx.win(); }
+  }
+  else if (act === 'fruit') {
+    const f = FRUITS.find(x => x.id === id);
+    if (save.fruits[id] || save.bananas < f.cost) { sfx.nope(); return; }
+    save.bananas -= f.cost; save.fruits[id] = true; sfx.buy();
+  }
+  else if (act === 'skin') {
+    const s = SKINS.find(x => x.id === id);
+    if (save.bananas < s.cost) { sfx.nope(); return; }
+    save.bananas -= s.cost; save.skins.push(id); save.skin = id; sfx.buy();
+  }
+  else if (act === 'wear') { save.skin = id; sfx.flap(); }
+  persist(); renderShop();
+});
+
+// ---------- input ----------
+// ---------- level maker ----------
+const LV_KEY = 'flyingBananaLevels';
+const SPEEDS = [150, 190, 240], SPEED_NAMES = ['Slow', 'Normal', 'Fast'];
+const GAPS = [210, 175, 145];
+const ED_ORIGIN = 90;          // screen x of the level start in the editor
+const MAX_ITEMS = 400;
+const ITEM_TYPES = ['pipe', 'monster', 'star', 'banana'];
+function exampleLevel(){
+  const ys = [300, 220, 360, 260, 320, 200, 340, 280], items = [];
+  ys.forEach((y, i) => {
+    const x = 300 + i*330;
+    items.push({ t: 'pipe', x, y, tur: i === 5 ? 'bot' : i === 7 ? 'top' : null });
+    items.push({ t: i % 2 ? 'star' : 'banana', x: x + 32, y });
+    if (i >= 3 && i % 2 === 1) items.push({ t: 'monster', x: x + 200, y: 200 + (i*37) % 200 });
+  });
+  return { name: 'Example: Banana Run', speed: 1, gap: 0, wobble: false, items };
+}
+let myLevels = [];
+try {
+  const raw = localStorage.getItem(LV_KEY);
+  myLevels = raw ? JSON.parse(raw) : [exampleLevel()];
+  if (!Array.isArray(myLevels)) myLevels = [];
+} catch(e){ myLevels = [exampleLevel()]; }
+function persistLevels(){ try { localStorage.setItem(LV_KEY, JSON.stringify(myLevels)); } catch(e){} }
+const newLevel = () => ({ name: `Level ${myLevels.length + 1}`, speed: 1, gap: 0, wobble: false, boss: 0, items: [] });
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+let ed = null;                 // editor session
+let customLevel = null, customIdx = null, customDist = 0, finishAt = 0;
+
+function levelEnd(lv){ return Math.max(900, lv.items.reduce((m, it) => Math.max(m, it.x + 64), 0) + 400); }
+function clampGapY(y, gap){ return Math.max(gap/2 + 40, Math.min(H - 70 - gap/2 - 40, y)); }
+function buildLevel(lv, originX){
+  const gap = GAPS[lv.gap] || GAPS[0];
+  const out = { pipes: [], monsters: [], pickups: [] };
+  lv.items.forEach(it => {
+    if (it.t === 'pipe') {
+      const cy = clampGapY(it.y, gap);
+      out.pipes.push({ x: originX + it.x, w: 64, cy, gap, top: cy - gap/2, bot: cy + gap/2, scored: false,
+        phase: (it.x * 0.013) % 6, amp: lv.wobble ? 40 : 0,
+        turret: it.tur ? { side: it.tur, cd: 0.5, ang: Math.PI, x: 0, y: 0 } : null });
+    } else if (it.t === 'monster') {
+      out.monsters.push({ x: originX + it.x, y: it.y, baseY: it.y, t: (it.x * 0.01) % 6, amp: 30, freq: 2.2, extra: 0 });
+    } else {
+      out.pickups.push({ kind: it.t, p: null, x: originX + it.x, y: it.y, t: (it.x * 0.02) % 6 });
+    }
+  });
+  return out;
+}
+
+// share codes: "FB1-" + base64 of the level JSON
+function levelToCode(lv){
+  const bytes = new TextEncoder().encode(JSON.stringify({ n: lv.name, s: lv.speed, g: lv.gap, w: lv.wobble ? 1 : 0, b: lv.boss || 0,
+    i: lv.items.map(it => it.t === 'pipe' ? ['p', it.x, it.y, it.tur || 0] : [it.t[0], it.x, it.y]) }));
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return 'FB1-' + btoa(bin);
+}
+function codeToLevel(code){
+  code = String(code || '').trim().replace(/\s+/g, '');
+  if (!code.startsWith('FB1-')) throw new Error('bad');
+  const bin = atob(code.slice(4));
+  const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  const num = (v, lo, hi) => { v = Number(v); if (!isFinite(v)) throw new Error('bad'); return Math.max(lo, Math.min(hi, Math.round(v))); };
+  const kinds = { p: 'pipe', m: 'monster', s: 'star', b: 'banana' };
+  if (!Array.isArray(o.i)) throw new Error('bad');
+  const items = o.i.slice(0, MAX_ITEMS).map(a => {
+    const t = kinds[a[0]]; if (!t) throw new Error('bad');
+    const it = { t, x: num(a[1], 0, 30000), y: num(a[2], 20, H - 80) };
+    if (t === 'pipe') it.tur = a[3] === 'top' || a[3] === 'bot' ? a[3] : null;
+    return it;
+  });
+  return { name: String(o.n || 'Shared level').slice(0, 24), speed: num(o.s, 0, 2), gap: num(o.g, 0, 2), wobble: !!o.w, boss: num(o.b || 0, 0, 3), items };
+}
+
+// --- My Levels screen ---
+const elLevels = $('levels');
+function openLevels(){
+  elStart.classList.add('hidden'); elOver.classList.add('hidden');
+  $('shareBox').classList.add('hidden'); $('codeMsg').classList.add('hidden');
+  elLevels.classList.remove('hidden'); renderLevels();
+}
+function renderLevels(){
+  const body = $('levelsBody');
+  if (!myLevels.length) { body.innerHTML = `<p class="small" style="text-align:center">No levels yet. Tap ➕ New level to make one!</p>`; return; }
+  body.innerHTML = myLevels.map((lv, i) => {
+    const c = k => lv.items.filter(it => it.t === k).length;
+    return `<div class="item"><div class="ic">🏁</div><div class="tx"><div class="nm">${esc(lv.name)}</div>
+      <div class="ds">🎋${c('pipe')} 👾${c('monster')} ⭐${c('star')} 🍌${c('banana')} · ${SPEED_NAMES[lv.speed]}${lv.wobble ? ' · wobbly' : ''}${lv.boss ? ' · ' + BOSSES[BOSS_ORDER[lv.boss]].icon + ' boss' : ''}</div></div>
+      <div class="btns"><button data-act="play" data-i="${i}">▶</button><button data-act="edit" data-i="${i}">✏️</button><button data-act="share" data-i="${i}">📤</button><button data-act="del" data-i="${i}">🗑️</button></div></div>`;
+  }).join('');
+}
+$('levelsBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const i = +b.dataset.i, act = b.dataset.act;
+  if (act === 'play') { elLevels.classList.add('hidden'); startCustom(clone(myLevels[i]), i); }
+  else if (act === 'edit') openEditor(i);
+  else if (act === 'share') {
+    const code = levelToCode(myLevels[i]);
+    $('shareCode').value = code; $('shareBox').classList.remove('hidden');
+    $('shareMsg').textContent = `Code for "${myLevels[i].name}" – send it to a friend:`;
+    try {
+      navigator.clipboard.writeText(code).then(() => { $('shareMsg').textContent = `Copied the code for "${myLevels[i].name}"! Send it to a friend:`; }).catch(() => {});
+    } catch(err){}
+    sfx.buy();
+  }
+  else if (act === 'del') {
+    if (b.dataset.sure) { myLevels.splice(i, 1); persistLevels(); sfx.boom(); renderLevels(); }
+    else { b.dataset.sure = '1'; b.textContent = 'Sure?'; b.style.background = '#ff6b6b'; b.style.color = '#fff'; }
+  }
+});
+$('shareCode').addEventListener('click', e => e.target.select());
+$('loadCodeBtn').addEventListener('click', () => {
+  const msg = $('codeMsg'); msg.classList.remove('hidden');
+  try {
+    const lv = codeToLevel($('codeIn').value);
+    myLevels.push(lv); persistLevels(); renderLevels();
+    msg.textContent = `✅ Added "${lv.name}" to your levels!`; $('codeIn').value = ''; sfx.buy();
+  } catch(err) { msg.textContent = '❌ That code doesn\'t work. Check you copied all of it.'; sfx.nope(); }
+});
+$('newLevelBtn').addEventListener('click', () => openEditor(null));
+$('closeLevels').addEventListener('click', () => { elLevels.classList.add('hidden'); elStart.classList.remove('hidden'); refreshUI(); });
+$('levelsBtn').addEventListener('click', () => { ensureAudio(); openLevels(); });
+
+// --- editor ---
+function showEditorBars(on){
+  ['edTop', 'edBar'].forEach(id => $(id).classList.toggle('hidden', !on));
+  if (!on) $('edSettings').classList.add('hidden');
+}
+function openEditor(idx){
+  ed = { level: idx == null ? newLevel() : clone(myLevels[idx]), idx, camX: 0, tool: 'pipe', toast: '', toastT: 0, down: null };
+  resumeEditor();
+  edToast(idx == null ? 'Pick a tool and tap to place it!' : 'Editing "' + ed.level.name + '"');
+}
+function resumeEditor(){
+  state = 'editor';
+  pipes = []; pickups = []; monsters = []; bullets = []; shots = []; particles = []; boss = null;
+  [elStart, elOver, elShop, elLevels, $('confirm')].forEach(el => el.classList.add('hidden'));
+  $('edName').value = ed.level.name;
+  showEditorBars(true); syncEditorUI();
+}
+function syncEditorUI(){
+  document.querySelectorAll('#edBar .tool').forEach(b => b.classList.toggle('on', b.dataset.tool === ed.tool));
+  document.querySelectorAll('#edSettings .opt').forEach(b => {
+    const v = b.dataset.set === 'wobble' ? (ed.level.wobble ? 1 : 0) : (ed.level[b.dataset.set] || 0);
+    b.classList.toggle('on', +b.dataset.v === v);
+  });
+  $('edGear').classList.toggle('on', !$('edSettings').classList.contains('hidden'));
+}
+function edToast(msg){ if (ed) { ed.toast = msg; ed.toastT = 1.8; } }
+function saveEditorLevel(quiet){
+  ed.level.name = ($('edName').value || '').trim().slice(0, 24) || 'My Level';
+  if (ed.idx == null) { myLevels.push(clone(ed.level)); ed.idx = myLevels.length - 1; }
+  else myLevels[ed.idx] = clone(ed.level);
+  persistLevels();
+  if (!quiet) { edToast('Saved! 💾'); sfx.buy(); }
+}
+function closeEditor(){
+  if (ed.level.items.length || ed.idx != null) saveEditorLevel(true);
+  ed = null; showEditorBars(false);
+  state = 'menu'; openLevels();
+}
+[$('edTop'), $('edBar'), $('edSettings'), elLevels].forEach(stopTap);
+$('edBack').addEventListener('click', closeEditor);
+$('edSave').addEventListener('click', () => saveEditorLevel(false));
+$('edTest').addEventListener('click', () => {
+  if (!ed.level.items.some(it => it.t === 'pipe' || it.t === 'monster')) { edToast('Add some bamboo or monsters first!'); sfx.nope(); return; }
+  saveEditorLevel(true);
+  showEditorBars(false);
+  startCustom(clone(ed.level), ed.idx);
+});
+$('edGear').addEventListener('click', () => { $('edSettings').classList.toggle('hidden'); syncEditorUI(); });
+$('edDone').addEventListener('click', () => { $('edSettings').classList.add('hidden'); syncEditorUI(); });
+$('edClear').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (b.dataset.sure) { ed.level.items = []; ed.camX = 0; delete b.dataset.sure; b.textContent = '🗑️ Clear all'; edToast('Level cleared'); sfx.boom(); }
+  else { b.dataset.sure = '1'; b.textContent = 'Tap again to clear'; }
+});
+$('edLeft').addEventListener('click', () => { ed.camX = Math.max(0, ed.camX - W*0.6); });
+$('edRight').addEventListener('click', () => { ed.camX = Math.min(levelEnd(ed.level) + 300, ed.camX + W*0.6); });
+document.querySelectorAll('#edBar .tool').forEach(b => b.addEventListener('click', () => { ed.tool = b.dataset.tool; syncEditorUI(); sfx.flap(); }));
+document.querySelectorAll('#edSettings .opt').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.set, v = +b.dataset.v;
+  if (k === 'wobble') ed.level.wobble = v === 1; else ed.level[k] = v;
+  syncEditorUI(); sfx.flap();
+}));
+$('edName').addEventListener('input', () => { ed.level.name = $('edName').value.slice(0, 24); });
+
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'editor') return;
+  if (!$('edSettings').classList.contains('hidden')) { $('edSettings').classList.add('hidden'); syncEditorUI(); return; }
+  ed.down = { x: e.clientX, cam: ed.camX, moved: false };
+  try { cv.setPointerCapture(e.pointerId); } catch(err){}
+});
+cv.addEventListener('pointermove', e => {
+  if (state !== 'editor' || !ed.down) return;
+  const dx = (e.clientX - ed.down.x) / scale;
+  if (ed.down.moved || Math.abs(dx) > 10) { ed.down.moved = true; ed.camX = Math.max(0, Math.min(levelEnd(ed.level) + 300, ed.down.cam - dx)); }
+});
+cv.addEventListener('pointerup', e => {
+  if (state !== 'editor' || !ed.down) return;
+  const d = ed.down; ed.down = null;
+  if (!d.moved) editorTap(e.clientX / scale, e.clientY / scale);
+});
+cv.addEventListener('pointercancel', () => { if (ed) ed.down = null; });
+
+function editorTap(lx, ly){
+  const lv = ed.level, gap = GAPS[lv.gap];
+  if (ly > H - 70) { edToast('That\'s the ground!'); return; }
+  const wx = lx - ED_ORIGIN + ed.camX;
+  const pipeAt = lv.items.find(it => it.t === 'pipe' && wx >= it.x - 6 && wx <= it.x + 70);
+  const tool = ed.tool;
+  if (tool === 'erase') {
+    let best = null, bd = 36;
+    lv.items.forEach(it => { if (it.t !== 'pipe') { const d = Math.hypot(it.x - wx, it.y - ly); if (d < bd) { bd = d; best = it; } } });
+    if (!best) best = pipeAt;
+    if (best) { lv.items.splice(lv.items.indexOf(best), 1); burst(lx, ly, 8, 'rgba(255,255,255,', 100, .3); sfx.pow(); }
+    else edToast('Nothing to erase here');
+    return;
+  }
+  if (tool === 'turret') {
+    if (!pipeAt) { edToast('Tap on a bamboo to add a turret'); sfx.nope(); return; }
+    const side = ly < clampGapY(pipeAt.y, gap) ? 'top' : 'bot';
+    pipeAt.tur = pipeAt.tur === side ? null : side;
+    edToast(pipeAt.tur ? 'Turret added!' : 'Turret removed'); sfx.shoot();
+    return;
+  }
+  if (lv.items.length >= MAX_ITEMS) { edToast('Your level is full!'); sfx.nope(); return; }
+  if (tool === 'pipe') {
+    if (pipeAt) { pipeAt.y = Math.round(clampGapY(ly, gap)); edToast('Gap moved'); sfx.flap(); return; }
+    const x = Math.round(wx - 32);
+    if (x < 150) { edToast('Too close to the start!'); sfx.nope(); return; }
+    if (lv.items.some(it => it.t === 'pipe' && Math.abs(it.x - x) < 110)) { edToast('Too close to another bamboo'); sfx.nope(); return; }
+    lv.items.push({ t: 'pipe', x, y: Math.round(clampGapY(ly, gap)), tur: null });
+    sfx.point();
+    return;
+  }
+  if (wx < 150) { edToast('Too close to the start!'); sfx.nope(); return; }
+  lv.items.push({ t: tool, x: Math.round(wx), y: Math.round(Math.max(30, Math.min(H - 95, ly))) });
+  tool === 'monster' ? sfx.pow() : tool === 'star' ? sfx.star() : sfx.banana();
+}
+
+function startCustom(lv, idx){
+  customLevel = lv; customIdx = idx;
+  startGame('custom');
+}
+function levelCleared(){
+  state = 'cleared'; winT = 0; boost = 0;
+  bullets.forEach(b => burst(b.x, b.y, 3, 'rgba(255,160,60,', 80, .3)); bullets = [];
+  for (let i=0;i<5;i++) burst(W*0.2 + Math.random()*W*0.6, 80 + Math.random()*250, 14, ['rgba(255,225,77,','rgba(255,140,198,','rgba(120,220,255,','rgba(140,255,140,'][i%4], 220, 1);
+  banner = { t: 0, title: 'FINISH!', name: customLevel.name, sub: 'You did it! 🏁' };
+  sfx.win(); flash = .4;
+}
+$('editBtn').addEventListener('click', () => {
+  if (!ed) { if (customIdx == null) return; ed = { level: clone(myLevels[customIdx]), idx: customIdx, camX: 0, tool: 'pipe', toast: '', toastT: 0, down: null }; }
+  resumeEditor();
+});
+stopTap($('editBtn'));
+stopTap($('levelsBtn'));
+
+function drawFinish(x){
+  if (x < -60 || x > W + 60) return;
+  ctx.fillStyle = '#6b4a12'; ctx.fillRect(x - 3, 110, 6, H - 70 - 110);
+  const s = 9;
+  for (let r=0;r<4;r++) for (let c=0;c<5;c++) {
+    ctx.fillStyle = (r + c) % 2 ? '#222' : '#fff';
+    ctx.fillRect(x + 3 + c*s, 110 + r*s + Math.sin(time*6 + c)*2, s, s);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x - 3, 0, 6, 110);
+  ctx.textAlign = 'center'; ctx.font = '700 16px Fredoka, system-ui, sans-serif';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+  ctx.strokeText('FINISH', x + 20, 100); ctx.fillText('FINISH', x + 20, 100);
+}
+function renderEditor(){
+  ctx.setTransform(dpr*scale, 0, 0, dpr*scale, 0, 0);
+  drawSky();
+  const origin = ED_ORIGIN - ed.camX;
+  // grid
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
+  for (let gx = Math.floor(ed.camX / 100) * 100; gx < ed.camX + W; gx += 100) {
+    const sx = origin + gx; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H - 70); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(origin - 40, 0, 190, H - 70); // start zone
+  const o = buildLevel(ed.level, origin);
+  o.pipes.forEach(p => {
+    if (p.x > W + 20 || p.x + p.w < -20) return;
+    bambooColumn(p.x, -10, p.w, p.top + 10, true);
+    bambooColumn(p.x, p.bot, p.w, H - 70 - p.bot, false);
+    if (p.turret) { const c = turretCenter(p); Object.assign(p.turret, { x: c.x, y: c.y, cd: 1, ang: Math.PI }); drawTurret(p); }
+  });
+  o.pickups.forEach(s => { if (s.x > -30 && s.x < W + 30) { s.t = time; s.kind === 'star' ? drawStar(s) : drawPickupBanana(s); } });
+  drawGround();
+  o.monsters.forEach(m => { if (m.x > -40 && m.x < W + 40) { m.t = time; drawMonster(m); } });
+  drawBanana({ x: origin, y: H*0.42, rot: 0, wing: (Math.sin(time*8)+1)/2 }, save.skin, false, false);
+  ctx.textAlign = 'center'; ctx.font = '700 16px Fredoka, system-ui, sans-serif';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+  ctx.strokeText('START', origin, H*0.42 - 40); ctx.fillText('START', origin, H*0.42 - 40);
+  drawFinish(origin + levelEnd(ed.level));
+  if (ed.level.boss) {
+    const B = BOSSES[BOSS_ORDER[ed.level.boss]], fx = origin + levelEnd(ed.level);
+    if (fx > -100 && fx < W + 200) {
+      ctx.textAlign = 'center'; ctx.font = '700 40px Fredoka, system-ui, sans-serif'; ctx.fillStyle = '#000';
+      ctx.fillText(B.icon, fx + 20, 200 + Math.sin(time*3)*6);
+      ctx.font = '700 15px Fredoka, system-ui, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+      ctx.strokeText('Boss: ' + B.name, fx + 20, 235); ctx.fillText('Boss: ' + B.name, fx + 20, 235);
+    }
+  }
+  drawParticles();
+  // help + toast
+  const topY = 70 / scale + 40;
+  ctx.font = '500 14px Fredoka, system-ui, sans-serif'; ctx.fillStyle = 'rgba(40,30,10,.75)';
+  ctx.fillText('Tap to place · drag to scroll', W/2, topY);
+  if (ed.toastT > 0) {
+    ctx.globalAlpha = Math.min(1, ed.toastT * 2);
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    const tw = ctx.measureText(ed.toast).width || 200;
+    ctx.fillStyle = 'rgba(40,30,10,.7)'; roundRect(W/2 - tw/2 - 16, topY + 14, tw + 32, 40, 20); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(ed.toast, W/2, topY + 42);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function flap(){
+  banana.vy = FLAP; banana.wing = 1;
+  sfx.flap();
+  for (let i=0;i<4;i++) particles.push({ x: banana.x-14, y: banana.y+6, vx: -60-Math.random()*60, vy: 20+Math.random()*60, life: .4, max:.4, r: 3+Math.random()*3, c:'rgba(255,255,255,' });
+}
+// A milkshake is drunk automatically when you crash with no lives left: it is your extra life.
+function reviveWithShake(){
+  save.shakes--; persist();
+  boostMax = shakeTime(); boost = boostMax; grace = 0;
+  if (save.fruits.strawberry) shield += 1; // strawberry: one shake = 2 lives (this one + 1 spare)
+  sfx.slurp(); flash = .3; shake = 6;
+  burst(banana.x, banana.y, 18, 'rgba(255,140,198,', 220);
+  popups.push({ x: banana.x + 40, y: banana.y - 30, t: 0, text: save.fruits.strawberry ? 'MILKSHAKE! +2 ❤️' : 'MILKSHAKE SAVED YOU!' });
+  refreshUI();
+}
+function input(who){
+  ensureAudio();
+  if (state === 'editor') return;
+  if (!elShop.classList.contains('hidden') || !$('confirm').classList.contains('hidden') || !elLevels.classList.contains('hidden') || !$('bossPick').classList.contains('hidden') || !$('worldPick').classList.contains('hidden')) return;
+  if (state === 'play') flapP(players[coop ? (who || 0) : 0]);
+  else if (state === 'menu') { if (!elStart.classList.contains('hidden')) openWorldPick(elStart); }
+  else if (state === 'over' && overT > 0.5) startGame(mode);
+}
+window.addEventListener('pointerdown', e => { e.preventDefault(); input(e.clientX >= window.innerWidth / 2 ? 1 : 0); }, { passive:false });
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); if (!e.repeat) input(e.code === 'ArrowUp' ? 1 : 0); }
+});
+
+// ---------- spawning ----------
+function spawn(){
+  const gap = Math.max(GAP_MIN, GAP_START - score*1.2);
+  const margin = 80, groundH = 70;
+  const cy = margin + gap/2 + Math.random() * (H - groundH - margin*2 - gap);
+  const p = { x: W + 40, w: 64, cy, gap, top: cy - gap/2, bot: cy + gap/2, scored: false,
+              phase: Math.random()*6, amp: 0, turret: null };
+  if (level >= 4) p.amp = 25 + Math.random()*30;
+  if (level >= 3 && Math.random() < 0.55)
+    p.turret = { side: Math.random() < 0.5 ? 'top' : 'bot', cd: 0.45 + Math.random()*0.25, ang: Math.PI, x: 0, y: 0 };
+  pipes.push(p);
+  const r = Math.random();
+  const bananaChance = 0.35 + save.up.lucky * 0.15;
+  if (r < bananaChance) pickups.push({ kind: 'banana', p, x: 0, y: 0, t: Math.random()*6 });
+  else if (r < bananaChance + 0.3) pickups.push({ kind: 'star', p, x: 0, y: 0, t: Math.random()*6 });
+  // bonus banana in the open air between bamboo (more with Lucky Bunch)
+  if (Math.random() < 0.15 + save.up.lucky * 0.12)
+    pickups.push({ kind: 'banana', p: null, x: p.x + p.w + 150, y: 140 + Math.random()*(H - 340), t: 0 });
+  if (level >= 2 && Math.random() < 0.6) {
+    monsters.push({ x: p.x + p.w + 150, y: 0, baseY: 130 + Math.random()*(H - 70 - 260),
+                    t: Math.random()*6, amp: 35 + Math.random()*45, freq: 2 + Math.random()*1.5,
+                    extra: 15 + Math.random()*25, drone: theme() === 'factory' });
+  }
+}
+function turretCenter(p){
+  return { x: p.x + p.w/2, y: p.turret.side === 'bot' ? p.bot - 2 : p.top + 2 };
+}
+function burst(x, y, n, color, spd=160, life=.6){
+  for (let i=0;i<n;i++){ const a = Math.random()*Math.PI*2, v = 60+Math.random()*spd;
+    particles.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life, max:life, r:3+Math.random()*3, c:color }); }
+}
+
+// ---------- update ----------
+function update(dt){
+  time += dt;
+  const boosting = state === 'play' && boost > 0;
+  const eff = state === 'menu' ? 120 : (state === 'win' || state === 'cleared') ? 150 : state === 'play' ? speed : 0;
+  if (state === 'editor') {
+    if (ed) ed.toastT = Math.max(0, ed.toastT - dt);
+    clouds.forEach(c => { c.x -= 6*c.s*dt; if (c.x < -200) c.x = W + 100; });
+    particles.forEach(p => { p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 300*dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+    return;
+  }
+  groundX = (groundX + eff*dt) % 48; scrollX += eff*dt;
+  clouds.forEach(c => { c.x -= (eff*0.15 + 6)*c.s*dt; if (c.x < -200) { c.x = W + 100 + Math.random()*200; c.y = 40+Math.random()*220; } });
+  hills.forEach(h => { h.x -= eff*0.35*dt; });
+  const maxX = Math.max(...hills.map(h=>h.x));
+  hills.forEach(h => { if (h.x + h.w < -50) { h.x = maxX + 150 + Math.random()*60; h.h = 70+Math.random()*80; } });
+
+  banana.wing = Math.max(0, banana.wing - dt*4);
+
+  if (state === 'menu') {
+    banana.x = W*0.5; banana.y = H*0.62 + Math.sin(time*3)*14; banana.rot = Math.sin(time*3)*0.15;
+    banana.wing = (Math.sin(time*14)+1)/2;
+  }
+
+  if (state === 'play') {
+    speed = (mode === 'boss' || boss) ? 150 : mode === 'custom' ? (SPEEDS[customLevel.speed] || SPEEDS[1]) : Math.min(300, 170 + (mode === 'world' ? WORLDS[world].speed : 0) + score*4);
+    eachAlive(() => playerPhysics(dt, eff));
+    // enemies aim at one player at a time (switching in co-op)
+    const al = alivePlayers();
+    tgtT += dt; if (tgtT > 2.5) { tgtT = 0; tgtIdx++; }
+    swapIn(al[tgtIdx % al.length]);
+
+    if (isRun()) {
+      if (boss) { updateBoss(dt, boosting); if (state !== 'play') return; }
+      else if (mode === 'world' && score >= WORLD_BOSS_AT) {
+        // the world's boss is coming: no more obstacles, wait until the screen is clear
+        if (!bossComing) {
+          bossComing = true; sfx.level();
+          banner = { t: 0, title: 'BOSS INCOMING!', name: `${BOSSES[WORLDS[world].boss].icon} ${BOSSES[WORLDS[world].boss].name}`, sub: 'Get ready…' };
+        }
+        if (pipes.every(p => p.x + p.w < 0) && !monsters.length) startBossFight(WORLDS[world].boss);
+      } else {
+        spawnDist -= eff*dt;
+        if (spawnDist <= 0) { spawn(); spawnDist = 260 + 0.55*speed; }
+      }
+    } else if (mode === 'custom') {
+      if (boss) { updateBoss(dt, boosting); if (state !== 'play') return; }
+      else {
+        customDist += eff*dt;
+        if (customDist >= finishAt) {
+          customDist = finishAt;
+          if (customLevel.boss && !won) startBossFight(BOSS_ORDER[customLevel.boss]);
+          else { levelCleared(); return; }
+        }
+      }
+    } else {
+      updateBoss(dt, boosting);
+      if (state !== 'play') return;
+    }
+
+    pipes.forEach(p => {
+      p.x -= eff*dt;
+      if (p.amp) {
+        const off = Math.sin(time*1.6 + p.phase) * p.amp;
+        p.top = p.cy - p.gap/2 + off; p.bot = p.cy + p.gap/2 + off;
+      }
+      if (!p.scored && p.x + p.w < banana.x) { p.scored = true; addScore(1); sfx.point(); }
+      if (p.turret) {
+        const t = p.turret, c = turretCenter(p);
+        t.x = c.x; t.y = c.y;
+        let ang = Math.atan2(banana.y - c.y, banana.x - c.x);
+        if (t.side === 'bot' && Math.sin(ang) > -0.1) ang = Math.atan2(-0.1, -1);
+        if (t.side === 'top' && Math.sin(ang) < 0.1) ang = Math.atan2(0.1, -1);
+        t.ang = ang;
+        if (c.x < W + 60) t.cd -= dt;
+        if (c.x < W - 5 && c.x > banana.x + 70 && t.cd <= 0) {
+          t.cd = 1.1 - Math.min(0.35, (score - 25) * 0.008);
+          const v = 240;
+          bullets.push({ x: c.x + Math.cos(ang)*26, y: c.y + Math.sin(ang)*26, vx: Math.cos(ang)*v, vy: Math.sin(ang)*v });
+          sfx.shoot();
+          for (let i=0;i<5;i++) particles.push({ x: c.x + Math.cos(ang)*28, y: c.y + Math.sin(ang)*28, vx: Math.cos(ang)*80 + (Math.random()-.5)*60, vy: Math.sin(ang)*80 + (Math.random()-.5)*60, life:.3, max:.3, r:3, c:'rgba(255,160,60,' });
+        }
+      }
+    });
+    monsters.forEach(m => {
+      m.t += dt;
+      m.x -= (eff + m.extra) * dt;
+      m.y = m.baseY + Math.sin(m.t * m.freq) * m.amp;
+    });
+    if (fturrets.length) updateFlyTurrets(dt);
+    bullets.forEach(b => {
+      if (b.g) b.vy += b.g*dt;
+      if (b.home > 0) {
+        b.home -= dt;
+        const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx);
+        let diff = Math.atan2(banana.y - b.y, banana.x - b.x) - cur;
+        while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+        const na = cur + Math.max(-2.4*dt, Math.min(2.4*dt, diff));
+        b.vx = Math.cos(na)*sp; b.vy = Math.sin(na)*sp;
+        if (Math.random() < dt*30) particles.push({ x: b.x - b.vx*0.04, y: b.y - b.vy*0.04, vx: 0, vy: -10, life: .35, max: .35, r: 3, c: 'rgba(180,180,190,' });
+      }
+      b.x += b.vx*dt; b.y += b.vy*dt;
+    });
+
+    const magR = save.up.magnet ? 45 + save.up.magnet * 45 : 0;
+    pickups.forEach(s => {
+      s.t += dt;
+      if (s.p) { s.x = s.p.x + s.p.w/2; s.y = (s.p.top + s.p.bot)/2; }
+      else s.x -= eff*dt;
+      let pb = banana, d = Infinity;
+      al.forEach(pl => { const dd = Math.hypot(s.x - pl.b.x, s.y - pl.b.y); if (dd < d) { d = dd; pb = pl.b; } });
+      if (magR && d < magR && d > 1) {
+        s.p = null;
+        const pull = 480*dt / d;
+        s.x += (pb.x - s.x) * Math.min(1, pull); s.y += (pb.y - s.y) * Math.min(1, pull);
+      }
+      if (!s.got && Math.hypot(s.x - pb.x, s.y - pb.y) < 30) {
+        s.got = true;
+        if (s.kind === 'star') {
+          const got = addScore(3); sfx.star(); flash = Math.max(flash, .12);
+          burst(s.x, s.y, 14, 'rgba(255,225,77,');
+          popups.push({ x:s.x, y:s.y-20, t:0, text:'+' + got });
+        } else if (mode === 'custom') {
+          runBananas++; addScore(1); sfx.banana();
+          burst(s.x, s.y, 10, 'rgba(255,240,120,', 120, .5);
+          popups.push({ x:s.x, y:s.y-20, t:0, text:'🍌' });
+        } else {
+          save.bananas++; runBananas++; persist(); sfx.banana();
+          burst(s.x, s.y, 10, 'rgba(255,240,120,', 120, .5);
+          popups.push({ x:s.x, y:s.y-20, t:0, text:'+1 🍌' });
+        }
+      }
+    });
+
+    pipes = pipes.filter(p => p.x > -100);
+    pickups = pickups.filter(s => s.x > -50 && !s.got);
+    monsters = monsters.filter(m => m.x > -60);
+    bullets = bullets.filter(b => b.x > -20 && b.x < W + 20 && b.y > -20 && b.y < H);
+
+    if (isRun() && !bossComing && !boss) {
+      const LV = levelList(), newLv = LV.filter(l => score >= l.at).pop().n;
+      if (newLv > level) { level = newLv; banner = levelBanner(LV[level-1]); sfx.level(); flash = Math.max(flash, .2); }
+    }
+
+    eachAlive(() => handleCollisions());
+  }
+
+  players.forEach(p => { if (p.falling) { p.b.vy += GRAV*dt; p.b.y += p.b.vy*dt; p.b.rot += dt*8; if (p.b.y > H + 80) p.falling = false; } });
+  if (state === 'dying') {
+    banana.vy += GRAV*dt; banana.y += banana.vy*dt; banana.rot += dt*8;
+    if (banana.y > H - 80) {
+      banana.y = H - 80; state = 'over'; overT = 0;
+      if (eatenDeath) { burst(banana.x, banana.y + 10, 16, 'rgba(255,214,51,', 200); popups.push({ x: banana.x, y: banana.y - 30, t: 0, text: 'SPLAT!' }); shake = 6; }
+      showOver(false);
+    }
+  }
+  if (state === 'win') {
+    winT += dt;
+    hoverPlayers(dt, 0);
+    if (Math.random() < dt*14) {
+      const src = boss.type === 'snake' && Math.random() < 0.6 ? boss.segs[Math.floor(Math.random()*boss.segs.length)] : boss;
+      const a = Math.random()*Math.PI*2, d = Math.random()*(src === boss ? boss.r : 10);
+      const cols = { king: 'rgba(197,140,240,', snake: 'rgba(120,210,90,', machine: 'rgba(160,170,190,' };
+      burst(src.x + Math.cos(a)*d, src.y + Math.sin(a)*d, 10, Math.random() < .5 ? cols[boss.type] : 'rgba(255,200,80,', 200);
+      shake = 6;
+    }
+    if (winT > 2.4) {
+      won = true;
+      burst(boss.x, boss.y, 50, 'rgba(255,225,77,', 380, 1); sfx.boom();
+      if (mode === 'custom') { levelCleared(); }
+      else {
+        const before = WORLD_ORDER.filter(worldUnlocked);
+        save.bossWins++; save.bossBeat[boss.type] = (save.bossBeat[boss.type] || 0) + 1; save.bananas += 100;
+        newlyUnlocked = WORLD_ORDER.find(w => worldUnlocked(w) && !before.includes(w)) || null;
+        state = 'over'; overT = 0; showOver(true);
+      }
+    }
+  }
+  if (state === 'eaten' && eatenP && boss) { swapIn(eatenP); if (eat) updateEaten(dt); swapOut(eatenP); }
+  if (state === 'cleared') {
+    winT += dt;
+    hoverPlayers(dt, 120);
+    if (Math.random() < dt*6) burst(Math.random()*W, 60 + Math.random()*200, 10, ['rgba(255,225,77,','rgba(255,140,198,','rgba(120,220,255,'][Math.floor(Math.random()*3)], 200, .8);
+    if (winT > 2) { state = 'over'; overT = 0; showOver(true); }
+  }
+  if (state === 'over') overT += dt;
+
+  particles.forEach(p => { p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 300*dt; p.life -= dt; });
+  particles = particles.filter(p => p.life > 0);
+  popups.forEach(p => p.t += dt);
+  popups = popups.filter(p => p.t < .9);
+  if (banner) { banner.t += dt; if (banner.t > 2.6) banner = null; }
+  shake = Math.max(0, shake - dt*30);
+  flash = Math.max(0, flash - dt);
+}
+
+function hoverPlayers(dt, vx){
+  players.forEach(p => {
+    if (!p.alive) return;
+    const b = p.b, ty = coop ? (p.id === 1 ? H*0.38 : H*0.52) : H*0.45;
+    b.vy = 0; b.y += (ty - b.y) * Math.min(1, dt*2); b.rot *= 0.9; b.x += vx*dt;
+    b.wing = (Math.sin(time*14 + p.id)+1)/2;
+  });
+}
+function playerPhysics(dt, eff){
+  banana.vy += GRAV*dt;
+  banana.y += banana.vy*dt;
+  banana.rot = Math.max(-0.5, Math.min(1.3, banana.vy/600));
+  if (boost > 0) {
+    boost -= dt;
+    const hue = (time*400) % 360;
+    particles.push({ x: banana.x-18, y: banana.y+(Math.random()-.5)*14, vx: -eff*0.6, vy: (Math.random()-.5)*30, life:.45, max:.45, r: 6, c:`hsla(${hue},95%,65%,` });
+    if (boost <= 0) { boost = 0; grace = 1.3; refreshUI(); }
+  }
+  if (grace > 0) grace -= dt;
+  if ((save.skin === 'golden' || save.skin === 'diamond') && Math.random() < dt*10)
+    particles.push({ x: banana.x+(Math.random()-.5)*40, y: banana.y+(Math.random()-.5)*24, vx:-30, vy:-20, life:.5, max:.5, r:2, c: save.skin === 'diamond' ? 'rgba(220,250,255,' : 'rgba(255,250,200,' });
+  // slime drips and acid smoke from the snake's tummy
+  if (curP.organs.length && Math.random() < dt*7) {
+    const k = curP.organs[Math.floor(Math.random()*curP.organs.length)];
+    particles.push({ x: banana.x + (Math.random()-.5)*30, y: banana.y + 8, vx: -20, vy: k === 'acid' ? -40 : 40, life: .6, max: .6, r: 3, c: k === 'acid' ? 'rgba(170,170,160,' : ORGANS[k].c });
+  }
+  // in boss fights every player shoots by themselves
+  if (boss && boss.hp > 0) {
+    const arriving = boss.type === 'snake' ? boss.cx - boss.homeX : boss.x - boss.homeX;
+    fireT -= dt;
+    if (fireT <= 0 && arriving < 60) {
+      fireT = boost > 0 ? 0.1 : 0.28;
+      shots.push({ x: banana.x + 22, y: banana.y - 2, vx: 560 });
+      sfx.pew();
+    }
+  }
+}
+function handleCollisions(){
+  const r = 15;
+  if (banana.y - r < -40) { banana.y = -40 + r; banana.vy = 0; }
+  const onGround = banana.y + r > H - 70;
+  if (boost > 0 || grace > 0) {
+    if (onGround) { banana.y = H - 70 - r; banana.vy = FLAP * 0.8; }
+    if (boost > 0) {
+      monsters = monsters.filter(m => {
+        if (Math.hypot(m.x - banana.x, m.y - banana.y) < r + 22) {
+          burst(m.x, m.y, 16, 'rgba(197,140,240,', 220); sfx.pow();
+          popups.push({ x: m.x, y: m.y - 20, t: 0, text: 'POW! +' + addScore(1) }); shake = 5;
+          return false;
+        }
+        return true;
+      });
+      bullets = bullets.filter(b => {
+        if (Math.hypot(b.x - banana.x, b.y - banana.y) < r + 14) { burst(b.x, b.y, 6, 'rgba(255,160,60,', 120, .3); return false; }
+        return true;
+      });
+      fturrets.slice().forEach(f => { if (Math.hypot(f.x - banana.x, f.y - banana.y) < r + 22) destroyFlyTurret(f); });
+    }
+    return;
+  }
+  const bitten = boss && boss.type === 'snake' && state === 'play' && Math.hypot(boss.x - banana.x, boss.y - banana.y) < boss.r + r - 2;
+  if (!hitTest()) return;
+  if (bitten) snakeBiteFx();
+  if (shield > 0) {
+    shield--; grace = 1.5; shake = 7; sfx.shield();
+    if (onGround) { banana.y = H - 70 - r; banana.vy = FLAP; }
+    burst(banana.x, banana.y, 14, 'rgba(255,214,51,');
+    popups.push({ x: banana.x + 30, y: banana.y - 30, t: 0, text: 'Extra life used!' });
+    return;
+  }
+  if (save.shakes > 0 && mode !== 'custom') {
+    if (onGround) { banana.y = H - 70 - r; banana.vy = FLAP; }
+    reviveWithShake();
+    return;
+  }
+  die();
+}
+function hitTest(){
+  const bx = banana.x, by = banana.y, r = 15;
+  if (by + r > H - 70) return true;
+  for (const p of pipes) {
+    if (bx + r > p.x + 4 && bx - r < p.x + p.w - 4) {
+      if (by - r < p.top || by + r > p.bot) return true;
+    }
+    if (p.turret && Math.hypot(p.turret.x - bx, p.turret.y - by) < r + 13) return true;
+  }
+  for (const m of monsters) if (Math.hypot(m.x - bx, m.y - by) < r + 14) return true;
+  for (const b of bullets) if (Math.hypot(b.x - bx, b.y - by) < r + 5) return true;
+  for (const f of fturrets) if (Math.hypot(f.x - bx, f.y - by) < r + 14) return true;
+  if (boss && state === 'play' && bossTouches(bx, by, r)) return true;
+  return false;
+}
+
+// ---------- bosses ----------
+const BOSSES = {
+  king:    { name: 'King Grumble',     icon: '👑', hp: 60, sub: 'You shoot by yourself. Dodge!',        desc: 'The grumpy king of the monsters. Cannonballs, rings and walls.' },
+  snake:   { name: 'Sssid the Snake',  icon: '🐍', hp: 40, sub: 'Hit his head! Don\'t get bitten!', desc: 'Slithers, spits venom and lunges to bite you. Only his head can be hurt.' },
+  machine: { name: 'The Mega Machine', icon: '🤖', hp: 100, sub: 'Lasers, missiles and flying turrets!', desc: 'A giant robot with lasers, homing missiles, drones and flying turrets.' }
+};
+const BOSS_ORDER = [null, 'king', 'snake', 'machine'];
+let bossType = 'king';
+const lerp = (a, b, k) => a + (b - a) * k;
+const bulletSpeedK = () => Math.max(0.65, Math.min(1, W / 700));
+
+function makeBoss(type){
+  const big = W >= 500, hp = BOSSES[type].hp;
+  const b = { type, hp, max: hp, t: 0, atk: 1.5, n: 0, flash: 0, ph: 0 };
+  if (type === 'snake') {
+    b.r = big ? 26 : 22; b.homeX = W * 0.66; b.cx = W + 120; b.wt = 0; b.lunge = null;
+    b.x = b.cx; b.y = H * 0.42;
+    b.bulge = null; b.bulgeSize = 1;
+    b.segs = Array.from({ length: 14 }, (_, i) => ({ x: b.x + (i+1) * 16, y: b.y }));
+  } else if (type === 'machine') {
+    b.r = big ? 60 : 48; b.homeX = W - b.r - 30; b.x = W + b.r + 80; b.y = H * 0.42; b.lasers = [];
+  } else {
+    b.r = big ? 56 : 44; b.homeX = W - b.r - 36; b.x = W + b.r + 60; b.y = H * 0.4;
+  }
+  return b;
+}
+function startBossFight(type){
+  bossType = type;
+  boss = makeBoss(type);
+  fireT = 0.6; pickT = 1.5; players.forEach(p => p.fireT = 0.6);
+  banner = { t: 0, title: 'BOSS FIGHT', name: BOSSES[type].name, sub: BOSSES[type].sub };
+  sfx.level();
+}
+
+// --- attacks ---
+function bossMouth(){
+  const b = boss;
+  if (b.type === 'snake') return { x: b.x - b.r*0.8, y: b.y + 4 };
+  if (b.type === 'machine') return { x: b.x - b.r*0.9, y: b.y };
+  return { x: b.x - b.r*0.7, y: b.y + 6 };
+}
+function bossShot(ang, v, extra){
+  const m = bossMouth(), k = bulletSpeedK();
+  bullets.push(Object.assign({ x: m.x, y: m.y, vx: Math.cos(ang)*v*k, vy: Math.sin(ang)*v*k }, extra || {}));
+}
+function bossSpread(n, arc, v, extra){
+  const m = bossMouth(), base = Math.atan2(banana.y - m.y, banana.x - m.x);
+  for (let i=0;i<n;i++) bossShot(base + (n === 1 ? 0 : (i/(n-1) - 0.5) * arc), v, extra);
+  sfx.shoot();
+}
+function bossRing(n, v){
+  for (let i=0;i<n;i++) bossShot(boss.t + i * Math.PI*2/n, v);
+  sfx.shoot();
+}
+function bossWall(){
+  const k = bulletSpeedK();
+  const gap = 140, gy = Math.max(60, Math.min(H - 150 - gap, banana.y - gap/2 + (Math.random()-.5)*160));
+  for (let y = 14; y < H - 76; y += 26) {
+    if (y > gy && y < gy + gap) continue;
+    bullets.push({ x: W + 10, y, vx: -190*k, vy: 0 });
+  }
+  sfx.shoot();
+}
+function bossSummon(n, drone){
+  const b = boss;
+  for (let i=0;i<n;i++) {
+    const by = Math.max(110, Math.min(H - 200, b.y + (i - (n-1)/2) * 80));
+    monsters.push({ x: b.x - b.r, y: by, baseY: by, t: Math.random()*6, amp: 30, freq: 2.5, extra: 50, drone: !!drone });
+  }
+  sfx.pow();
+}
+function venomRain(n){
+  const m = bossMouth(), k = bulletSpeedK();
+  for (let i=0;i<n;i++) bullets.push({ x: m.x, y: m.y, vx: (-90 - i*35) * k, vy: -260 - Math.random()*60, g: 420, kind: 'venom' });
+  sfx.shoot();
+}
+function snakeLunge(){
+  const b = boss;
+  b.lunge = { t: 0, restX: b.x, restY: b.y, tx: banana.x - 50, ty: Math.max(60, Math.min(H - 110, banana.y)) };
+  sfx.shield();
+}
+function snakeShed(){
+  const b = boss, k = bulletSpeedK();
+  b.segs.forEach((s, i) => { if (i % 2 === 0) {
+    const a = Math.PI + (Math.random() - 0.5) * 1.6;
+    bullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 200 * k, vy: Math.sin(a) * 200 * k, kind: 'venom' });
+  } });
+  sfx.pow();
+}
+function machineLaser(y){
+  boss.lasers.push({ y: Math.max(40, Math.min(H - 95, y)), t: 0 });
+  sfx.shoot();
+}
+function machineMissiles(n){
+  const m = bossMouth();
+  for (let i=0;i<n;i++) {
+    const a = Math.PI + (i - (n-1)/2) * 0.6;
+    bullets.push({ x: m.x, y: m.y + (i - (n-1)/2) * 30, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, kind: 'missile', home: 1.6 });
+  }
+  sfx.shoot();
+}
+const LASER_WARN = 0.9, LASER_FIRE = 0.5;
+
+// --- movement ---
+function moveSnake(dt){
+  const b = boss;
+  b.cx += (b.homeX - b.cx) * Math.min(1, dt * 1.2);
+  if (b.lunge) {
+    const L = b.lunge; L.t += dt;
+    if (L.t < 0.55) { b.x = L.restX + (Math.random()-.5)*6; b.y = L.restY + (Math.random()-.5)*6; }
+    else if (L.t < 1.0) { const k = (L.t - 0.55) / 0.45, e = 1 - (1-k)*(1-k); b.x = lerp(L.restX, L.tx, e); b.y = lerp(L.restY, L.ty, e); }
+    else if (L.t < 1.8) { const k = (L.t - 1.0) / 0.8; b.x = lerp(L.tx, L.restX, k); b.y = lerp(L.ty, L.restY, k); }
+    else { b.lunge = null; b.x = L.restX; b.y = L.restY; }
+  } else {
+    b.wt += dt * (b.ph === 3 ? 1.35 : 1);
+    b.x = b.cx + Math.cos(b.wt * 0.8) * W * 0.12;
+    b.y = H * 0.42 + Math.sin(b.wt * 1.6) * H * 0.25;
+  }
+  // body follows the head like a chain
+  let px = b.x, py = b.y;
+  b.segs.forEach(s => {
+    const dx = s.x - px, dy = s.y - py, d = Math.hypot(dx, dy) || 1, gap = 15 * (b.r / 26);
+    if (d > gap) { s.x = px + dx / d * gap; s.y = py + dy / d * gap; }
+    px = s.x; py = s.y;
+  });
+}
+function segR(b, i){ return (14 - i * 0.5) * (b.r / 26); }
+
+// what a player shot does to the boss: 'hit', 'block' or null
+function bossShotResult(s){
+  const b = boss;
+  if (b.type === 'snake') {
+    if (Math.hypot(s.x - b.x, s.y - b.y) < b.r + 2) return 'hit';
+    for (let i=0;i<b.segs.length;i++) if (Math.hypot(s.x - b.segs[i].x, s.y - b.segs[i].y) < segR(b, i) + 2) return 'block';
+    return null;
+  }
+  if (b.type === 'machine') return (Math.abs(s.x - b.x) < b.r * 0.85 && Math.abs(s.y - b.y) < b.r * 1.05) ? 'hit' : null;
+  return Math.hypot(s.x - b.x, s.y - b.y) < b.r ? 'hit' : null;
+}
+function bossTouches(bx, by, r){
+  const b = boss;
+  if (b.type === 'snake') {
+    if (Math.hypot(b.x - bx, b.y - by) < b.r + r - 4) return true;
+    return b.segs.some((s, i) => Math.hypot(s.x - bx, s.y - by) < segR(b, i) + r - 4);
+  }
+  if (b.type === 'machine') {
+    if (Math.abs(bx - b.x) < b.r * 0.85 + r && Math.abs(by - b.y) < b.r * 1.05 + r) return true;
+    return b.lasers.some(L => L.t > LASER_WARN && L.t < LASER_WARN + LASER_FIRE && Math.abs(by - L.y) < 10 + r && bx < b.x);
+  }
+  return Math.hypot(b.x - bx, b.y - by) < b.r + r - 5;
+}
+
+// flying turrets launched by the Mega Machine
+function spawnFlyTurret(){
+  const b = boss; if (!b || fturrets.length >= 3) return;
+  fturrets.push({ x: b.x - b.r, y: b.y, tx: W * (0.5 + Math.random()*0.22), ty: 190 + Math.random()*(H - 400),
+                  hp: 2, cd: 1.3 + Math.random()*0.5, t: Math.random()*6, life: 9, ang: Math.PI, flash: 0 });
+  sfx.shoot();
+}
+function updateFlyTurrets(dt){
+  const k = bulletSpeedK();
+  fturrets.forEach(f => {
+    f.t += dt; f.life -= dt; f.flash = Math.max(0, f.flash - dt);
+    if (f.life > 0) { f.x += (f.tx - f.x) * Math.min(1, dt*2); f.y += (f.ty + Math.sin(f.t*2)*14 - f.y) * Math.min(1, dt*2); }
+    else f.x -= 230*dt;
+    f.ang = Math.atan2(banana.y - f.y, banana.x - f.x);
+    f.cd -= dt;
+    if (f.cd <= 0 && f.life > 0 && f.x > banana.x + 60) {
+      f.cd = 1.8;
+      bullets.push({ x: f.x + Math.cos(f.ang)*20, y: f.y + Math.sin(f.ang)*20, vx: Math.cos(f.ang)*210*k, vy: Math.sin(f.ang)*210*k });
+      sfx.shoot();
+    }
+    if (Math.random() < dt*20) particles.push({ x: f.x + (Math.random()-.5)*14, y: f.y + 16, vx: 0, vy: 80, life: .2, max: .2, r: 3, c: 'rgba(255,170,60,' });
+  });
+  fturrets = fturrets.filter(f => f.x > -40);
+}
+function destroyFlyTurret(f){
+  fturrets.splice(fturrets.indexOf(f), 1);
+  burst(f.x, f.y, 16, 'rgba(160,170,190,', 200); burst(f.x, f.y, 8, 'rgba(255,170,60,', 160);
+  popups.push({ x: f.x, y: f.y - 20, t: 0, text: '+' + addScore(2) }); sfx.pow(); shake = 4;
+}
+
+// the snake's head caught the banana: CHOMP! (a real bite, then the normal hit)
+function snakeBiteFx(){
+  boss.snapT = 0.35;
+  sfx.chomp(); shake = 9;
+  popups.push({ x: banana.x + 40, y: banana.y - 75, t: 0, text: 'CHOMP!' });
+  burst(banana.x + 6, banana.y - 4, 12, 'rgba(255,240,170,', 180, .6);   // bits of banana
+  if (curP) curP.bites = Math.min(3, (curP.bites || 0) + 1);
+  banana.vy = 260;                                                      // knocked down by the bite
+}
+// (old eating code, no longer used)
+function snakeBite(){
+  const hasLife = shield > 0 || (save.shakes > 0 && mode !== 'custom');
+  state = 'eaten';
+  eat = { t: 0, hasLife, fromX: banana.x, fromY: banana.y };
+  eatenP = curP;
+  boss.lunge = null; boss.bulge = null;
+  sfx.chomp(); shake = 8;
+  popups.push({ x: banana.x + 30, y: banana.y - 40, t: 0, text: 'CHOMP!' });
+}
+function updateEaten(dt){
+  const b = boss, e = eat;
+  e.t += dt; b.flash = Math.max(0, b.flash - dt);
+  if (e.t < 0.5) {               // pulled into the mouth
+    const k = e.t / 0.5;
+    banana.x = lerp(e.fromX, b.x - b.r*0.6, k); banana.y = lerp(e.fromY, b.y, k);
+    banana.rot += dt*10;
+  } else if (e.t < 1.7) {        // the gulp travels down the body
+    if (!e.gulped) { e.gulped = true; sfx.gulp();
+      banner = { t: 0, title: 'GULP!', name: (coop ? `P${curP.id} is` : 'You\'re') + ' inside the snake!', sub: 'Watch his tail… 👀' }; }
+    b.bulge = (e.t - 0.5) / 1.2 * (b.segs.length - 1);
+  } else if (e.t < 2.1) {        // the tail swells up...
+    b.bulge = b.segs.length - 1;
+    b.bulgeSize = 1 + (e.t - 1.7) / 0.4 * 1.2 + Math.sin(e.t * 40) * 0.15;
+  } else if (e.hasLife) {        // ...and POP! out of the tail
+    const tail = b.segs[b.segs.length - 1];
+    if (!e.spat) { e.spat = true; b.bulge = null; b.bulgeSize = 1; sfx.pop(); shake = 7;
+      e.popX = tail.x; e.popY = tail.y;
+      popups.push({ x: tail.x, y: tail.y - 30, t: 0, text: 'POP!' });
+      burst(tail.x, tail.y, 18, 'rgba(160,230,120,', 240); burst(tail.x, tail.y, 8, 'rgba(255,240,120,', 180);
+      }
+    const k = Math.min(1, (e.t - 2.1) / 0.6);
+    const endY = Math.max(80, Math.min(H - 140, e.popY));
+    banana.x = lerp(e.popX, W*0.3, k);
+    banana.y = lerp(e.popY, endY, k) - Math.sin(k * Math.PI) * 110;   // flies in an arc
+    banana.rot = (1 - k) * 12;
+    if (k >= 1) {
+      banana.x = W*0.3; banana.y = endY; banana.rot = 0; banana.vy = FLAP*0.6;
+      addOrgan(curP);
+      state = 'play'; eat = null;
+      if (shield > 0) { shield--; grace = 2; popups.push({ x: banana.x + 30, y: banana.y - 30, t: 0, text: 'Extra life used!' }); }
+      else { reviveWithShake(); }
+    }
+  } else {                        // no lives left: POP out of the tail, then fall down... splat!
+    const tail = b.segs[b.segs.length - 1];
+    b.bulge = null; b.bulgeSize = 1; sfx.pop(); shake = 7;
+    popups.push({ x: tail.x, y: tail.y - 30, t: 0, text: 'POP!' });
+    burst(tail.x, tail.y, 18, 'rgba(160,230,120,', 240); burst(tail.x, tail.y, 8, 'rgba(255,240,120,', 180);
+    banana.x = Math.min(W - 30, tail.x); banana.y = tail.y; banana.vy = -320; banana.rot = 0;
+    addOrgan(curP); eat = null;
+    if (coop && alivePlayers().length > 1) {   // co-op: this player is out, the other keeps going
+      curP.alive = false; curP.falling = true; state = 'play';
+      popups.push({ x: W*0.5, y: H*0.45, t: 0, text: `P${curP.id} is out!` });
+      setTimeout(() => sfx.hit(), 250);
+      return;
+    }
+    eatenDeath = true;
+    state = 'dying'; setTimeout(() => sfx.hit(), 250);
+  }
+}
+
+function updateBoss(dt, boosting){
+  const b = boss;
+  b.t += dt; b.flash = Math.max(0, b.flash - dt);
+  let arriving;
+  if (b.type === 'snake') { moveSnake(dt); arriving = b.cx - b.homeX; if (b.snapT > 0) b.snapT -= dt; }
+  else {
+    b.x += (b.homeX - b.x) * Math.min(1, dt*1.5);
+    b.y = b.type === 'machine' ? H*0.42 + Math.sin(b.t*0.6) * H*0.18 : H*0.42 + Math.sin(b.t*0.9) * H*0.22;
+    arriving = b.x - b.homeX;
+  }
+  if (b.type === 'machine') {
+    b.lasers.forEach(L => { L.t += dt; });
+    b.lasers = b.lasers.filter(L => L.t < LASER_WARN + LASER_FIRE);
+    if (b.hp < b.max * 0.4 && Math.random() < dt * 8)
+      particles.push({ x: b.x + (Math.random()-.5)*b.r, y: b.y - b.r, vx: -40, vy: -60, life: .8, max: .8, r: 5, c: 'rgba(90,90,100,' });
+  }
+
+  shots.forEach(s => { s.x += s.vx*dt; });
+  shots = shots.filter(s => {
+    if (s.x > W + 20) return false;
+    const res = bossShotResult(s);
+    if (res === 'hit') {
+      b.hp--; b.flash = 0.08; addScore(1); sfx.bossHit();
+      burst(s.x, s.y, 4, 'rgba(255,240,120,', 100, .3);
+      return false;
+    }
+    if (res === 'block') { burst(s.x, s.y, 3, 'rgba(200,255,200,', 80, .2); return false; }
+    for (const f of fturrets) {
+      if (Math.hypot(s.x - f.x, s.y - f.y) < 18) {
+        f.hp--; f.flash = 0.1; burst(s.x, s.y, 3, 'rgba(255,240,120,', 80, .2);
+        if (f.hp <= 0) destroyFlyTurret(f);
+        return false;
+      }
+    }
+    for (let i=0;i<monsters.length;i++) {
+      const m = monsters[i];
+      if (Math.hypot(s.x - m.x, s.y - m.y) < 18) {
+        monsters.splice(i, 1); burst(m.x, m.y, 12, m.drone ? 'rgba(160,170,190,' : 'rgba(197,140,240,', 180);
+        popups.push({ x: m.x, y: m.y - 20, t: 0, text: '+' + addScore(1) });
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // floating bananas and stars to grab
+  pickT -= dt;
+  if (pickT <= 0) {
+    pickT = 2 + Math.random();
+    pickups.push({ kind: Math.random() < 0.55 + save.up.lucky*0.1 ? 'banana' : 'star', p: null, x: W + 20, y: 90 + Math.random()*(H - 260), t: 0 });
+  }
+
+  if (b.hp <= 0) {
+    b.hp = 0; state = 'win'; winT = 0; boost = 0; b.lunge = null;
+    if (b.lasers) b.lasers = [];
+    bullets.forEach(x => burst(x.x, x.y, 3, 'rgba(255,160,60,', 80, .3));
+    monsters.forEach(m => burst(m.x, m.y, 10, 'rgba(197,140,240,', 160));
+    fturrets.forEach(f => burst(f.x, f.y, 10, 'rgba(160,170,190,', 160));
+    bullets = []; monsters = []; shots = []; fturrets = [];
+    sfx.win(); flash = .5; refreshUI();
+    return;
+  }
+
+  if (arriving > 20) return; // still flying in
+  if (b.lunge) return;       // busy lunging
+  b.atk -= dt;
+  if (b.atk > 0) return;
+  const ph = b.hp > b.max*0.66 ? 1 : b.hp > b.max*0.33 ? 2 : 3;
+  if (ph !== b.ph) {
+    if (b.ph) {
+      const tips = { king: ['Faster attacks!', 'Watch out for the walls!'], snake: ['He\'s getting faster!', 'Venom everywhere!'], machine: ['More flying turrets!', 'Double lasers!'] }[b.type];
+      banner = { t: 0, title: `PHASE ${ph}`, name: `${BOSSES[b.type].name} is angry!`, sub: tips[ph - 2] };
+      sfx.level();
+    }
+    b.ph = ph;
+  }
+  b.n++;
+  const n = b.n;
+  if (b.type === 'king') {
+    if (ph === 1) { b.atk = 1.8; if (n % 3 === 0) bossSummon(2); else bossSpread(3, 0.5, 220); }
+    else if (ph === 2) { b.atk = 1.4; if (n % 4 === 0) bossSummon(2); else if (n % 2) bossSpread(5, 0.8, 240); else bossRing(10, 180); }
+    else { b.atk = 1.2; const k = n % 4;
+      if (k === 0) bossWall(); else if (k === 1) bossSpread(5, 0.9, 250); else if (k === 2) bossRing(14, 190); else bossSummon(3); }
+  } else if (b.type === 'snake') {
+    const venom = { kind: 'venom' };
+    if (ph === 1) { b.atk = 1.6; if (n % 3 === 0) snakeLunge(); else bossSpread(3, 0.5, 210, venom); }
+    else if (ph === 2) { b.atk = 1.3; const k = n % 3; if (k === 0) snakeLunge(); else if (k === 1) bossSpread(5, 0.8, 230, venom); else venomRain(5); }
+    else { b.atk = 1.05; const k = n % 4;
+      if (k === 0 || k === 2) snakeLunge(); else if (k === 1) snakeShed(); else { venomRain(6); bossSpread(3, 0.5, 240, venom); } }
+  } else {
+    if (ph === 1) { b.atk = 1.9; const k = n % 3; if (k === 0) machineLaser(banana.y); else if (k === 1) bossSpread(3, 0.4, 230, { kind: 'bolt' }); else spawnFlyTurret(); }
+    else if (ph === 2) { b.atk = 1.6; const k = n % 4; if (k === 0) machineLaser(banana.y); else if (k === 1) machineMissiles(2); else if (k === 2) spawnFlyTurret(); else bossSpread(5, 0.7, 240, { kind: 'bolt' }); }
+    else { b.atk = 1.4; const k = n % 5;
+      if (k === 0) { machineLaser(banana.y); machineLaser(banana.y < H/2 ? banana.y + 170 : banana.y - 170); }
+      else if (k === 1) machineMissiles(3); else if (k === 2) { spawnFlyTurret(); spawnFlyTurret(); }
+      else if (k === 3) bossSummon(2, true); else bossSpread(5, 0.9, 250, { kind: 'bolt' }); }
+  }
+}
+function die(){
+  if (coop && alivePlayers().length > 1) {      // co-op: only this player is out
+    curP.alive = false; curP.falling = true; boost = 0;
+    banana.vy = -300; sfx.hit(); shake = 8;
+    burst(banana.x, banana.y, 18, 'rgba(255,214,51,', 200, .7);
+    popups.push({ x: W*0.5, y: H*0.45, t: 0, text: `P${curP.id} is out!` });
+    return;
+  }
+  state = 'dying'; sfx.hit(); shake = 12; flash = .25; boost = 0;
+  banana.vy = -300;
+  burst(banana.x, banana.y, 18, 'rgba(255,214,51,', 200, .7);
+  refreshUI();
+}
+function showOver(win){
+  $('editBtn').classList.toggle('hidden', !(mode === 'custom' && (ed || customIdx != null)));
+  if (mode === 'custom') {
+    const pct = Math.floor(Math.min(1, customDist / finishAt) * 100);
+    $('finalScore').textContent = score;
+    $('overTitle').textContent = win ? '🏁 Level complete!' : eatenDeath ? '🐍 You got eaten!' : 'Splat!';
+    $('levelOver').textContent = win ? `You finished "${customLevel.name}"!`
+      : boss ? `"${customLevel.name}": ${BOSSES[boss.type].name} got you (health left ${boss.hp}/${boss.max})`
+      : `"${customLevel.name}": you got ${pct}% of the way`;
+    $('runPoints').textContent = 'Your own levels are just for fun: no points or bananas to keep.';
+    $('runBananas').textContent = runBananas ? `Grabbed ${runBananas} 🍌` : '';
+    $('bestOver').textContent = '';
+    $('againBtn').textContent = 'Play again';
+    refreshUI();
+    elOver.classList.remove('hidden');
+    return;
+  }
+  const newBest = mode === 'normal' && score > save.best;
+  const Wn = mode === 'world' ? WORLDS[world] : null;
+  if (newBest) save.best = score;
+  save.points += score;
+  persist();
+  $('finalScore').textContent = score;
+  const BN = boss ? BOSSES[boss.type] : null;
+  $('overTitle').textContent = win ? (Wn ? `🏆 ${Wn.name} complete!` : `${BN.icon} You beat ${BN.name}!`)
+    : eatenDeath ? `🐍 ${BN.name} ate you!` : boss ? `${BN.name} got you!` : 'Splat!';
+  const unl = newlyUnlocked ? ` ${WORLDS[newlyUnlocked].icon} ${WORLDS[newlyUnlocked].name} is now open!` : '';
+  $('levelOver').textContent = win ? (Wn ? `You beat ${BN.name}! Reward: +100 🍌.` : 'Reward: +100 🍌.') + unl
+    : boss ? `Boss health left: ${boss.hp} / ${boss.max}`
+    : `${Wn ? Wn.icon + ' ' : ''}Reached level ${level}: ${levelList()[level-1].name}`;
+  $('runPoints').textContent = `+${score} ⭐ points to spend`;
+  $('againBtn').textContent = mode === 'boss' ? 'Fight again' : 'Fly again';
+  $('runBananas').textContent = runBananas ? `Collected ${runBananas} 🍌 this run` : '';
+  $('bestOver').textContent = mode !== 'normal' ? '' : newBest && score > 0 ? `New best: ${save.best}! 🍌` : `Best: ${save.best}`;
+  refreshUI();
+  elOver.classList.remove('hidden');
+}
+
+// ---------- drawing ----------
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+// ---------- world scenery ----------
+function wrapX(base, par, span){ return ((base - scrollX*par) % span + span) % span - 80; }
+function drawJungleSky(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#2b6248'); g.addColorStop(.55,'#5fa36a'); g.addColorStop(1,'#cfe6a4');
+  ctx.fillStyle = g; ctx.fillRect(-20,-20,W+40,H+40);
+  // sun rays through the leaves
+  ctx.fillStyle = 'rgba(255,255,200,.07)';
+  for (let i=0;i<4;i++) { const x = W*0.15 + i*W*0.26; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x + 140, H - 70); ctx.lineTo(x + 60, H - 70); ctx.fill(); }
+  // far trees
+  hills.forEach(h => {
+    const x = h.x + h.w/2, top = H - 70 - h.h*1.7;
+    ctx.fillStyle = '#3b5f2f'; ctx.fillRect(x - 9, top, 18, h.h*1.7);
+    ctx.fillStyle = '#2c5228';
+    ctx.beginPath(); ctx.arc(x, top, h.w*0.34, 0, Math.PI*2); ctx.arc(x - h.w*0.28, top + 18, h.w*0.24, 0, Math.PI*2); ctx.arc(x + h.w*0.28, top + 14, h.w*0.26, 0, Math.PI*2); ctx.fill();
+  });
+  // front bushes
+  ctx.fillStyle = '#3f7a35';
+  hills.forEach(h => { ctx.beginPath(); ctx.ellipse(h.x + h.w*0.7, H - 70, h.w*0.45, h.h*0.45, 0, Math.PI, 0); ctx.fill(); });
+  // hanging vines
+  for (let i=0;i<9;i++) {
+    const x = wrapX(i*137, 0.6, W + 160), len = 50 + (i*53) % 120;
+    ctx.strokeStyle = '#2f6b2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, -5);
+    for (let y = 0; y <= len; y += 10) ctx.lineTo(x + Math.sin(y*0.08 + time + i) * 5, y);
+    ctx.stroke();
+    ctx.fillStyle = '#3f8f36';
+    for (let y = 15; y < len; y += 22) { const lx = x + Math.sin(y*0.08 + time + i) * 5; ctx.beginPath(); ctx.ellipse(lx + 6, y, 7, 3.5, 0.5, 0, Math.PI*2); ctx.fill(); }
+  }
+}
+function drawFactorySky(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#474b58'); g.addColorStop(.55,'#8b7f79'); g.addColorStop(1,'#e2ad78');
+  ctx.fillStyle = g; ctx.fillRect(-20,-20,W+40,H+40);
+  ctx.fillStyle = 'rgba(255,170,90,.35)'; ctx.beginPath(); ctx.arc(W-80, 110, 44, 0, Math.PI*2); ctx.fill();
+  // smog
+  clouds.forEach(c => {
+    ctx.fillStyle = 'rgba(90,90,100,.35)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 24*c.s, 0, Math.PI*2); ctx.arc(c.x+28*c.s, c.y-8*c.s, 30*c.s, 0, Math.PI*2); ctx.arc(c.x+56*c.s, c.y, 22*c.s, 0, Math.PI*2); ctx.fill();
+  });
+  // factory buildings with chimneys
+  hills.forEach((h, i) => {
+    const bw = h.w*0.6, bh = h.h*1.7, x = h.x, top = H - 70 - bh;
+    ctx.fillStyle = '#3c414d'; ctx.fillRect(x, top, bw, bh);
+    ctx.fillStyle = '#343844'; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + bw*0.25, top - 18); ctx.lineTo(x + bw*0.5, top); ctx.lineTo(x + bw*0.75, top - 18); ctx.lineTo(x + bw, top); ctx.fill();
+    ctx.fillStyle = 'rgba(242,193,78,.55)';
+    for (let wy = top + 16; wy < H - 90; wy += 26) for (let wx = x + 10; wx < x + bw - 14; wx += 22) if ((wx + wy + i) % 3) ctx.fillRect(wx, wy, 10, 12);
+    const cx = x + bw*0.7;
+    ctx.fillStyle = '#2f333d'; ctx.fillRect(cx, top - 52, 14, 52);
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(cx, top - 46, 14, 5);
+    for (let k=0;k<4;k++) {
+      const rise = (time*28 + k*26 + i*13) % 104;
+      ctx.fillStyle = `rgba(150,150,155,${0.35 * (1 - rise/104)})`;
+      ctx.beginPath(); ctx.arc(cx + 7 + rise*0.25, top - 56 - rise, 7 + rise*0.12, 0, Math.PI*2); ctx.fill();
+    }
+  });
+}
+function drawJungleGround(){
+  ctx.fillStyle = '#5a3d22'; ctx.fillRect(-20, H-70, W+40, 90);
+  ctx.fillStyle = '#2f7a2f'; ctx.fillRect(-20, H-70, W+40, 16);
+  ctx.fillStyle = '#25632a';
+  for (let x = -groundX - 48; x < W + 48; x += 48) {
+    ctx.beginPath(); ctx.moveTo(x, H-54); ctx.lineTo(x+10, H-78); ctx.lineTo(x+18, H-54); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+20, H-54); ctx.lineTo(x+34, H-72); ctx.lineTo(x+40, H-54); ctx.fill();
+  }
+  ctx.strokeStyle = '#43291a'; ctx.lineWidth = 3;
+  for (let x = -groundX - 48; x < W + 48; x += 48) { ctx.beginPath(); ctx.moveTo(x+6, H-40); ctx.quadraticCurveTo(x+20, H-28, x+36, H-34); ctx.stroke(); }
+}
+function drawFactoryGround(){
+  ctx.fillStyle = '#5c616b'; ctx.fillRect(-20, H-70, W+40, 90);
+  ctx.fillStyle = '#f2c14e'; ctx.fillRect(-20, H-70, W+40, 14);
+  ctx.fillStyle = '#222';
+  for (let x = -groundX*1 - 48; x < W + 48; x += 24) { ctx.beginPath(); ctx.moveTo(x, H-56); ctx.lineTo(x+10, H-70); ctx.lineTo(x+20, H-70); ctx.lineTo(x+10, H-56); ctx.fill(); }
+  ctx.fillStyle = '#4a4f59';
+  for (let x = -groundX - 48; x < W + 48; x += 48) { ctx.fillRect(x, H-40, 44, 3); ctx.beginPath(); ctx.arc(x+6, H-24, 2.5, 0, Math.PI*2); ctx.arc(x+40, H-24, 2.5, 0, Math.PI*2); ctx.fill(); }
+}
+function treeColumn(x, y, w, h, fromTop){
+  const g = ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,'#4a2e17'); g.addColorStop(.35,'#8a5a30'); g.addColorStop(.7,'#6b4423'); g.addColorStop(1,'#3e2612');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(40,22,10,.55)'; ctx.lineWidth = 2;
+  for (let i=1;i<4;i++) { const bx = x + i*w/4; ctx.beginPath(); ctx.moveTo(bx, y); for (let yy = y; yy < y + h; yy += 20) ctx.lineTo(bx + Math.sin(yy*0.05 + i)*3, yy); ctx.stroke(); }
+  // leafy end
+  const ly = fromTop ? y + h : y;
+  ctx.fillStyle = '#2f7a2f';
+  ctx.beginPath(); ctx.ellipse(x + w/2, ly, w*0.75, 14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3f9a3a';
+  [-0.45, 0, 0.45].forEach(o => { ctx.beginPath(); ctx.ellipse(x + w/2 + o*w, ly + (fromTop ? 2 : -2), 14, 9, o, 0, Math.PI*2); ctx.fill(); });
+  if (fromTop) {   // a vine hanging from the trunk
+    ctx.strokeStyle = '#2f6b2a'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x + w*0.2, ly); ctx.quadraticCurveTo(x + w*0.1 + Math.sin(time*2)*4, ly + 18, x + w*0.25, ly + 30); ctx.stroke();
+    ctx.fillStyle = '#3f8f36'; ctx.beginPath(); ctx.ellipse(x + w*0.25, ly + 31, 5, 3, 0.6, 0, Math.PI*2); ctx.fill();
+  }
+}
+function pipeColumn(x, y, w, h, fromTop){
+  const g = ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,'#555b66'); g.addColorStop(.35,'#c3c9d3'); g.addColorStop(.7,'#8a919c'); g.addColorStop(1,'#4b505a');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const seg = 70;
+  const ring = yy => {
+    ctx.fillStyle = '#4b505a'; ctx.fillRect(x - 3, yy, w + 6, 8);
+    ctx.fillStyle = '#2f333b'; [0.15, 0.5, 0.85].forEach(f => { ctx.beginPath(); ctx.arc(x + w*f, yy + 4, 2, 0, Math.PI*2); ctx.fill(); });
+  };
+  if (fromTop) { for (let yy = y + h - 40; yy > y; yy -= seg) ring(yy); } else { for (let yy = y + 40; yy < y + h; yy += seg) ring(yy); }
+  // big flange at the open end, with a hazard stripe
+  const ly = fromTop ? y + h - 20 : y;
+  const lg = ctx.createLinearGradient(x-7,0,x+w+7,0);
+  lg.addColorStop(0,'#4b505a'); lg.addColorStop(.4,'#d4d9e1'); lg.addColorStop(1,'#444953');
+  ctx.fillStyle = lg; roundRect(x-7, ly, w+14, 20, 4); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(x-7, ly + 7, w+14, 6); ctx.clip();
+  ctx.fillStyle = '#f2c14e'; ctx.fillRect(x-7, ly + 7, w+14, 6);
+  ctx.fillStyle = '#222'; for (let sx = x - 10; sx < x + w + 10; sx += 10) { ctx.beginPath(); ctx.moveTo(sx, ly + 13); ctx.lineTo(sx + 5, ly + 7); ctx.lineTo(sx + 9, ly + 7); ctx.lineTo(sx + 4, ly + 13); ctx.fill(); }
+  ctx.restore();
+}
+function drawSky(){
+  const th = theme();
+  if (th === 'jungle') { drawJungleSky(); return; }
+  if (th === 'factory') { drawFactorySky(); return; }
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#5ec4f2'); g.addColorStop(.6,'#a9e4fb'); g.addColorStop(1,'#fff3c4');
+  ctx.fillStyle = g; ctx.fillRect(-20,-20,W+40,H+40);
+  ctx.fillStyle = 'rgba(255,240,150,.5)'; ctx.beginPath(); ctx.arc(W-80, 90, 56, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff2a8'; ctx.beginPath(); ctx.arc(W-80, 90, 38, 0, Math.PI*2); ctx.fill();
+  clouds.forEach(c => {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 22*c.s, 0, Math.PI*2);
+    ctx.arc(c.x+24*c.s, c.y-10*c.s, 28*c.s, 0, Math.PI*2);
+    ctx.arc(c.x+52*c.s, c.y, 22*c.s, 0, Math.PI*2);
+    ctx.rect(c.x, c.y, 52*c.s, 22*c.s);
+    ctx.fill();
+  });
+  hills.forEach(h => {
+    ctx.fillStyle = '#7cc96a';
+    ctx.beginPath(); ctx.ellipse(h.x + h.w/2, H-70, h.w/2, h.h, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#69b85a';
+    ctx.beginPath(); ctx.ellipse(h.x + h.w/2 + 20, H-70, h.w/3, h.h*0.6, 0, Math.PI, 0); ctx.fill();
+  });
+}
+function bambooColumn(x, y, w, h, fromTop){
+  const th = theme();
+  if (th === 'jungle') { treeColumn(x, y, w, h, fromTop); return; }
+  if (th === 'factory') { pipeColumn(x, y, w, h, fromTop); return; }
+  const g = ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,'#4f9a2f'); g.addColorStop(.35,'#8fd45a'); g.addColorStop(.7,'#64b23c'); g.addColorStop(1,'#3e7d24');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#2f6a1b';
+  const seg = 52;
+  if (fromTop) { for (let yy = y + h - 26; yy > y; yy -= seg) ctx.fillRect(x-2, yy, w+4, 6); }
+  else { for (let yy = y + 26; yy < y + h; yy += seg) ctx.fillRect(x-2, yy, w+4, 6); }
+  const ly = fromTop ? y + h - 18 : y;
+  const lg = ctx.createLinearGradient(x-6,0,x+w+6,0);
+  lg.addColorStop(0,'#3e7d24'); lg.addColorStop(.4,'#9be064'); lg.addColorStop(1,'#356e1e');
+  ctx.fillStyle = lg; roundRect(x-6, ly, w+12, 18, 5); ctx.fill();
+  ctx.fillStyle = '#5cb83a';
+  const leafY = fromTop ? y + h - 60 : y + 60;
+  ctx.save(); ctx.translate(x + w, leafY); ctx.rotate(fromTop ? 0.5 : -0.5);
+  ctx.beginPath(); ctx.ellipse(16, 0, 18, 6, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+}
+function drawPipes(){
+  pipes.forEach(p => {
+    if (p.x > W + 20 || p.x + p.w < -20) return;
+    bambooColumn(p.x, -10, p.w, p.top + 10, true);
+    bambooColumn(p.x, p.bot, p.w, H - 70 - p.bot, false);
+  });
+}
+function drawTurret(p){
+  const t = p.turret; if (!t.x) return;
+  const up = t.side === 'bot';
+  ctx.save(); ctx.translate(t.x, t.y);
+  ctx.save(); ctx.rotate(t.ang);
+  const th = theme(), jungle = th === 'jungle';
+  ctx.fillStyle = jungle ? '#5a3a1a' : '#4a4a5a'; roundRect(0, -5, 26, 10, 3); ctx.fill();
+  ctx.fillStyle = jungle ? '#3a240f' : '#2b2b36'; ctx.fillRect(22, -6, 6, 12);
+  if (th === 'factory') { ctx.fillStyle = '#f2c14e'; ctx.fillRect(8, -5, 5, 10); }
+  ctx.restore();
+  const warn = t.cd < 0.3 && t.x > banana.x + 70;
+  ctx.fillStyle = warn ? '#e2483d' : jungle ? '#8b5a2b' : '#6d6d80';
+  ctx.beginPath(); ctx.arc(0, 0, 14, up ? Math.PI : 0, up ? 0 : Math.PI); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2b2b36'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = warn ? '#ffd0c8' : '#ff5a4a';
+  ctx.beginPath(); ctx.arc(0, up ? -6 : 6, 3, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawBoss(){
+  const b = boss; if (!b || won) return;
+  const fade = state === 'win' ? Math.max(0.2, 1 - winT/2.4) : 1;
+  if (b.type === 'snake') { drawSnake(b, fade); return; }
+  if (b.type === 'machine') { drawMachine(b, fade); return; }
+  const k = b.r / 15;
+  ctx.save();
+  ctx.translate(b.x + (state === 'win' ? (Math.random()-.5)*8 : 0), b.y);
+  ctx.fillStyle = 'rgba(90,30,140,.18)'; ctx.beginPath(); ctx.arc(0, 0, b.r*1.35, 0, Math.PI*2); ctx.fill();
+  ctx.scale(k * fade, k * fade);
+  drawGrumble(b.t * 0.6);
+  ctx.fillStyle = '#ffd400'; ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-10,-17); ctx.lineTo(-11,-27); ctx.lineTo(-5,-21); ctx.lineTo(0,-30); ctx.lineTo(5,-21); ctx.lineTo(11,-27); ctx.lineTo(10,-17); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(0,-22,1.6,0,Math.PI*2); ctx.fill();
+  if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(0,0,15,0,Math.PI*2); ctx.fill(); }
+  ctx.restore();
+}
+function drawSnake(b, fade){
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // body, tail first
+  for (let i = b.segs.length - 1; i >= 0; i--) {
+    const s = b.segs[i], r = segR(b, i) + (b.bulge != null ? Math.max(0, 1 - Math.abs(i - b.bulge) / 1.5) * 8 * (b.r / 26) * (b.bulgeSize || 1) : 0);
+    const g = ctx.createRadialGradient(s.x - r*0.3, s.y - r*0.4, 1, s.x, s.y, r);
+    g.addColorStop(0, '#9be86a'); g.addColorStop(1, '#3f8f2a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#2c6a1c'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (i % 2 === 0) { ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(s.x, s.y - r*0.25, r*0.32, 0, Math.PI*2); ctx.fill(); }
+  }
+  // you can see the swallowed banana sliding through the body
+  if (state === 'eaten' && eat && eat.t >= 0.5 && eat.t < 2.1 && b.bulge != null) {
+    const i0 = Math.min(b.segs.length - 1, Math.floor(b.bulge)), i1 = Math.min(b.segs.length - 1, i0 + 1), f = b.bulge - i0;
+    const bx = lerp(b.segs[i0].x, b.segs[i1].x, f), by = lerp(b.segs[i0].y, b.segs[i1].y, f);
+    ctx.save(); ctx.globalAlpha = 0.75 * fade; ctx.translate(bx, by);
+    const sc = 0.55 * (b.r / 26) * (1 + ((b.bulgeSize || 1) - 1) * 0.4);
+    ctx.scale(sc, sc);
+    drawBanana({ x: 0, y: 0, rot: Math.sin(time*6) * 0.4, wing: 0 }, save.skin, false, false);
+    ctx.restore();
+  }
+  // head (faces left)
+  const lunging = b.lunge && b.lunge.t < 0.55, r = b.r;
+  ctx.translate(b.x, b.y);
+  const g = ctx.createRadialGradient(-r*0.3, -r*0.4, 2, 0, 0, r*1.2);
+  g.addColorStop(0, '#a8f07a'); g.addColorStop(1, '#3a8526');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, r*1.15, r*0.9, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#2c6a1c'; ctx.lineWidth = 2; ctx.stroke();
+  // open jaws when lunging or eating
+  let open = 0;
+  if (b.lunge && b.lunge.t >= 0.4 && b.lunge.t < 1.2) open = Math.min(1, (b.lunge.t - 0.4) / 0.15);
+  if (b.snapT > 0) {
+    open = 0;
+    // jaws snapped shut: a row of teeth
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2c6a1c'; ctx.lineWidth = 1;
+    for (let k = 0; k < 4; k++) {
+      const tx = -r*1.1 + k*r*0.22;
+      ctx.beginPath(); ctx.moveTo(tx, r*0.02); ctx.lineTo(tx + r*0.11, r*0.24); ctx.lineTo(tx + r*0.22, r*0.02); ctx.fill(); ctx.stroke();
+    }
+  }
+  if (open > 0) {
+    ctx.fillStyle = '#7a1020';
+    ctx.beginPath(); ctx.moveTo(-r*0.1, r*0.05); ctx.lineTo(-r*1.35, -r*0.75*open); ctx.lineTo(-r*1.35, r*0.85*open); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(-r*1.05, -r*0.55*open); ctx.lineTo(-r*0.95, -r*0.2*open); ctx.lineTo(-r*0.85, -r*0.48*open); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-r*1.05, r*0.62*open); ctx.lineTo(-r*0.95, r*0.27*open); ctx.lineTo(-r*0.85, r*0.55*open); ctx.fill();
+  }
+  // tongue
+  if (open === 0 && (lunging || Math.sin(b.t * 7) > 0.4)) {
+    ctx.strokeStyle = '#e8384f'; ctx.lineWidth = 2.5; ctx.beginPath();
+    ctx.moveTo(-r*1.1, r*0.2); ctx.lineTo(-r*1.6, r*0.2); ctx.lineTo(-r*1.85, r*0.05);
+    ctx.moveTo(-r*1.6, r*0.2); ctx.lineTo(-r*1.85, r*0.38); ctx.stroke();
+  }
+  // eyes
+  [[-r*0.35, -r*0.35], [r*0.25, -r*0.42]].forEach(([ex, ey]) => {
+    ctx.fillStyle = lunging ? '#ff4d4d' : '#ffe14d'; ctx.beginPath(); ctx.ellipse(ex, ey, r*0.24, r*0.28, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(ex - r*0.05, ey, r*0.06, r*0.22, 0, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.fillStyle = '#2c6a1c'; ctx.beginPath(); ctx.arc(-r*0.95, -r*0.05, 2, 0, Math.PI*2); ctx.arc(-r*0.95, r*0.15, 2, 0, Math.PI*2); ctx.fill();
+  if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(0, 0, r*1.15, r*0.9, 0, 0, Math.PI*2); ctx.fill(); }
+  ctx.restore();
+}
+function drawMachine(b, fade){
+  const r = b.r;
+  // lasers (behind the machine)
+  b.lasers.forEach(L => {
+    const endX = b.x - r*0.9;
+    if (L.t < LASER_WARN) {
+      ctx.globalAlpha = Math.floor(L.t * 12) % 2 ? 0.9 : 0.35;
+      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(0, L.y); ctx.lineTo(endX, L.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    } else {
+      const k = 1 - (L.t - LASER_WARN) / LASER_FIRE;
+      ctx.fillStyle = `rgba(255,60,80,${0.35*k + 0.2})`; ctx.fillRect(0, L.y - 16, endX, 32);
+      ctx.fillStyle = `rgba(255,140,150,${0.8*k + 0.2})`; ctx.fillRect(0, L.y - 8, endX, 16);
+      ctx.fillStyle = `rgba(255,255,255,${0.9*k + 0.1})`; ctx.fillRect(0, L.y - 3, endX, 6);
+    }
+  });
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(b.x + (state === 'win' ? (Math.random()-.5)*8 : 0), b.y);
+  const w = r*1.7, h = r*2.1;
+  // cannon arms
+  ctx.fillStyle = '#4a515e';
+  roundRect(-w/2 - r*0.55, -h*0.42, r*0.7, r*0.32, 5); ctx.fill();
+  roundRect(-w/2 - r*0.55, h*0.42 - r*0.32, r*0.7, r*0.32, 5); ctx.fill();
+  ctx.fillStyle = '#23272f';
+  ctx.fillRect(-w/2 - r*0.6, -h*0.42 + 3, 6, r*0.32 - 6); ctx.fillRect(-w/2 - r*0.6, h*0.42 - r*0.32 + 3, 6, r*0.32 - 6);
+  // antenna
+  ctx.strokeStyle = '#4a515e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -h/2); ctx.lineTo(0, -h/2 - r*0.35); ctx.stroke();
+  ctx.fillStyle = Math.floor(b.t * 3) % 2 ? '#ff3b3b' : '#ffb3b3'; ctx.beginPath(); ctx.arc(0, -h/2 - r*0.38, 5, 0, Math.PI*2); ctx.fill();
+  // body
+  const g = ctx.createLinearGradient(-w/2, 0, w/2, 0);
+  g.addColorStop(0, '#c5ccd8'); g.addColorStop(0.5, '#8b94a5'); g.addColorStop(1, '#5a6372');
+  ctx.fillStyle = g; roundRect(-w/2, -h/2, w, h, 12); ctx.fill();
+  ctx.strokeStyle = '#353a44'; ctx.lineWidth = 3; ctx.stroke();
+  // rivets
+  ctx.fillStyle = '#353a44';
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx, sy]) => { ctx.beginPath(); ctx.arc(sx*(w/2 - 9), sy*(h/2 - 9), 3, 0, Math.PI*2); ctx.fill(); });
+  // visor with a scanning eye
+  ctx.fillStyle = '#1b1e25'; roundRect(-w*0.38, -h*0.33, w*0.76, h*0.18, 8); ctx.fill();
+  const ex = Math.sin(b.t * 2.2) * w*0.26;
+  ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.ellipse(ex, -h*0.24, w*0.1, h*0.05, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,80,80,.35)'; ctx.beginPath(); ctx.ellipse(ex, -h*0.24, w*0.18, h*0.08, 0, 0, Math.PI*2); ctx.fill();
+  // glowing core
+  const pulse = 0.6 + 0.4*Math.sin(b.t * 5);
+  ctx.fillStyle = `rgba(255,170,40,${0.35*pulse})`; ctx.beginPath(); ctx.arc(0, h*0.12, r*0.42, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(0, h*0.12, r*0.26, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(-r*0.07, h*0.12 - r*0.07, r*0.09, 0, Math.PI*2); ctx.fill();
+  // grille
+  ctx.strokeStyle = '#353a44'; ctx.lineWidth = 2;
+  for (let i=0;i<3;i++) { ctx.beginPath(); ctx.moveTo(-w*0.25, h*0.34 + i*6); ctx.lineTo(w*0.25, h*0.34 + i*6); ctx.stroke(); }
+  if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.6)'; roundRect(-w/2, -h/2, w, h, 12); ctx.fill(); }
+  ctx.restore();
+}
+function drawShots(){
+  shots.forEach(s => {
+    ctx.fillStyle = boost > 0 ? '#ff7fc0' : '#ffe14d';
+    ctx.strokeStyle = boost > 0 ? '#c2407f' : '#b8860b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y, 8, 3.5, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  });
+}
+function drawBossBar(){
+  const b = boss; if (!b) return;
+  const narrow = W < 460, w = narrow ? W - 116 : Math.min(280, W - 120), x = narrow ? 100 : (W - w)/2, y = narrow ? 124 : 108;
+  ctx.fillStyle = 'rgba(40,30,10,.5)'; roundRect(x - 3, y - 3, w + 6, 18, 9); ctx.fill();
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  const cols = { king: ['#ff4d6d', '#b44dff'], snake: ['#ffe14d', '#4cbf3a'], machine: ['#ffb02e', '#ff3b3b'] }[b.type];
+  g.addColorStop(0, cols[0]); g.addColorStop(1, cols[1]);
+  ctx.fillStyle = g; if (b.hp > 0) { roundRect(x, y, Math.max(12, w * b.hp / b.max), 12, 6); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '700 13px Fredoka, system-ui, sans-serif';
+  ctx.fillText(`${BOSSES[b.type].icon} ${BOSSES[b.type].name}`, x + w/2, y + 32);
+}
+function drawMonster(m){
+  ctx.save(); ctx.translate(m.x, m.y);
+  if (m.drone) drawDrone(m.t); else drawGrumble(m.t, theme() === 'jungle');
+  ctx.restore();
+}
+function drawFlyTurret(f){
+  ctx.save(); ctx.translate(f.x, f.y);
+  // jets
+  ctx.fillStyle = '#4a515e'; roundRect(-14, 8, 8, 8, 2); ctx.fill(); roundRect(6, 8, 8, 8, 2); ctx.fill();
+  ctx.fillStyle = Math.random() < .5 ? '#ffb02e' : '#ff6a3b';
+  ctx.beginPath(); ctx.moveTo(-13, 16); ctx.lineTo(-10, 24 + Math.random()*5); ctx.lineTo(-7, 16); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(7, 16); ctx.lineTo(10, 24 + Math.random()*5); ctx.lineTo(13, 16); ctx.fill();
+  // barrel
+  ctx.save(); ctx.rotate(f.ang);
+  ctx.fillStyle = '#4a4a5a'; roundRect(0, -4.5, 24, 9, 3); ctx.fill();
+  ctx.fillStyle = '#2b2b36'; ctx.fillRect(20, -5.5, 5, 11);
+  ctx.restore();
+  // body
+  const warn = f.cd < 0.35 && f.life > 0;
+  const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, 16);
+  g.addColorStop(0, warn ? '#ffb3a8' : '#d7dce5'); g.addColorStop(1, warn ? '#d9342b' : '#6b7383');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#2b2f38'; ctx.fillRect(-14, -1, 28, 3);
+  ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(0, -6, 3, 0, Math.PI*2); ctx.fill();
+  // health pips
+  for (let i=0;i<2;i++) { ctx.fillStyle = i < f.hp ? '#7ddc5a' : 'rgba(0,0,0,.3)'; ctx.fillRect(-9 + i*10, -24, 8, 4); }
+  if (f.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI*2); ctx.fill(); }
+  ctx.restore();
+}
+function drawDrone(t){
+  // propeller
+  ctx.strokeStyle = '#2b2f38'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, -17); ctx.stroke();
+  const pw = 16 * Math.abs(Math.sin(t * 30));
+  ctx.fillStyle = 'rgba(60,65,75,.8)'; ctx.fillRect(-pw, -19, pw*2, 3);
+  const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, 15);
+  g.addColorStop(0, '#d7dce5'); g.addColorStop(1, '#6b7383');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#353a44'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#1b1e25'; ctx.beginPath(); ctx.arc(-3, 0, 6, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(-4, 0, 3, 0, Math.PI*2); ctx.fill();
+}
+function drawGrumble(t, jungle){
+  const f = Math.sin(t * 18);
+  const C = jungle ? { wing: '#8a4a12', light: '#ffc36b', dark: '#e07b24', line: '#6b3a10' } : { wing: '#5b2a86', light: '#c58cf0', dark: '#7b3fb0', line: '#4a1f6e' };
+  ctx.fillStyle = C.wing;
+  [-1, 1].forEach(sd => {
+    ctx.save(); ctx.scale(sd, 1); ctx.rotate(-0.3 + f*0.45);
+    ctx.beginPath(); ctx.moveTo(8, -2); ctx.quadraticCurveTo(26, -22, 34, -6);
+    ctx.quadraticCurveTo(26, -8, 24, 0); ctx.quadraticCurveTo(18, -4, 8, 6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, 17);
+  g.addColorStop(0, C.light); g.addColorStop(1, C.dark);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+  if (jungle) { ctx.strokeStyle = 'rgba(107,58,16,.6)'; ctx.lineWidth = 3; [-5, 3].forEach(sy => { ctx.beginPath(); ctx.arc(0, sy + 10, 12, Math.PI*1.15, Math.PI*1.85); ctx.stroke(); }); }
+  ctx.fillStyle = C.line;
+  for (let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(i*7-4, -13); ctx.lineTo(i*7, -21); ctx.lineTo(i*7+4, -13); ctx.fill(); }
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-6, -2, 5, 0, Math.PI*2); ctx.arc(5, -2, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#1a0a26';
+  ctx.beginPath(); ctx.arc(-8, -1, 2.4, 0, Math.PI*2); ctx.arc(3, -1, 2.4, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#1a0a26'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(-11, -9); ctx.lineTo(-2, -6); ctx.moveTo(10, -9); ctx.lineTo(1, -6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6, 7); ctx.quadraticCurveTo(0, 4, 6, 7); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(-1, 10); ctx.lineTo(0, 5.5); ctx.fill();
+}
+function drawBullet(b){
+  if (b.kind === 'venom') {
+    ctx.fillStyle = 'rgba(120,230,80,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#6ad13f'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#d9ffb8'; ctx.beginPath(); ctx.arc(b.x - 2, b.y - 2, 2, 0, Math.PI*2); ctx.fill();
+    return;
+  }
+  if (b.kind === 'bolt') {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+    ctx.fillStyle = 'rgba(90,220,255,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#9ff0ff'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 3.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore(); return;
+  }
+  if (b.kind === 'missile') {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+    ctx.fillStyle = Math.random() < .5 ? '#ffb02e' : '#ff5a3b'; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-17 - Math.random()*5, 0); ctx.lineTo(-9, 3); ctx.fill();
+    ctx.fillStyle = '#d7dce5'; roundRect(-10, -4, 16, 8, 3); ctx.fill();
+    ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(12, 0); ctx.lineTo(6, 4); ctx.fill();
+    ctx.fillStyle = '#4a515e'; ctx.fillRect(-10, -7, 4, 14);
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = 'rgba(255,120,40,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(b.x, b.y, 5.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(b.x - 1.5, b.y - 1.5, 1.8, 0, Math.PI*2); ctx.fill();
+}
+function drawStar(s){
+  const r = 13 + Math.sin(s.t*6)*1.5;
+  ctx.save(); ctx.translate(s.x, s.y + Math.sin(s.t*3)*5); ctx.rotate(s.t);
+  ctx.fillStyle = 'rgba(255,240,120,.35)'; ctx.beginPath(); ctx.arc(0,0,r*1.7,0,Math.PI*2); ctx.fill();
+  ctx.beginPath();
+  for (let i=0;i<10;i++){ const a = i*Math.PI/5 - Math.PI/2, rr = i%2 ? r*0.45 : r; ctx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); }
+  ctx.closePath(); ctx.fillStyle = '#ffd400'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#e09b00'; ctx.stroke();
+  ctx.restore();
+}
+function bananaBody(){
+  ctx.beginPath();
+  ctx.moveTo(-26, -6);
+  ctx.quadraticCurveTo(-6, 26, 26, -4);
+  ctx.quadraticCurveTo(28, -8, 25, -10);
+  ctx.quadraticCurveTo(-4, 10, -22, -12);
+  ctx.closePath();
+}
+function drawPickupBanana(s){
+  ctx.save(); ctx.translate(s.x, s.y + Math.sin(s.t*3)*5); ctx.rotate(Math.sin(s.t*2)*0.3 - 0.3);
+  ctx.fillStyle = 'rgba(255,250,170,.4)'; ctx.beginPath(); ctx.arc(0, 2, 22, 0, Math.PI*2); ctx.fill();
+  ctx.scale(0.62, 0.62);
+  bananaBody();
+  const g = ctx.createLinearGradient(0,-12,0,18);
+  g.addColorStop(0,'#fff27a'); g.addColorStop(.6,'#ffd21f'); g.addColorStop(1,'#e8a800');
+  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#a87400'; ctx.stroke();
+  ctx.fillStyle = '#6b4a12';
+  ctx.save(); ctx.translate(-24,-10); ctx.rotate(-0.7); ctx.fillRect(-3,-7,5,8); ctx.restore();
+  ctx.restore();
+}
+const PALETTES = {
+  classic: ['#fff27a','#ffd21f','#e8a800','#a87400'],
+  spotty:  ['#ffe680','#f5c518','#d99a00','#8a5a00'],
+  choco:   ['#fff27a','#ffd21f','#e8a800','#a87400'],
+  golden:  ['#fffbe0','#ffcc33','#b87a00','#7a5200'],
+  diamond: ['#f4feff','#a8ecff','#4fb6e6','#24739c'],
+  shake:   ['#ffe3f2','#ff9fd0','#e0559f','#a3306c']
+};
+function drawBanana(b, skin, dead, boosting){
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.rot);
+  const wa = -0.3 - b.wing*0.9;
+  // back wing
+  ctx.save(); ctx.translate(-2,-8); ctx.rotate(wa - 0.25);
+  ctx.fillStyle = '#dfefff'; ctx.beginPath(); ctx.ellipse(-4,-12,9,17,-0.3,0,Math.PI*2); ctx.fill(); ctx.restore();
+  // milkshake glow
+  if (boosting) {
+    const hue = (time*400) % 360;
+    ctx.fillStyle = `hsla(${hue},95%,70%,.35)`; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI*2); ctx.fill();
+  }
+  const pal = PALETTES[boosting ? 'shake' : skin] || PALETTES.classic;
+  bananaBody();
+  const g = ctx.createLinearGradient(0,-12,0,18);
+  g.addColorStop(0,pal[0]); g.addColorStop(.6,pal[1]); g.addColorStop(1,pal[2]);
+  ctx.fillStyle = g; ctx.fill();
+  // skin details
+  if (!boosting && skin === 'choco') {
+    ctx.save(); bananaBody(); ctx.clip();
+    ctx.fillStyle = '#5a3418';
+    ctx.beginPath(); ctx.moveTo(-30,-20); ctx.lineTo(-8,-20); ctx.lineTo(-8,4);
+    ctx.quadraticCurveTo(-10,12,-12,4); ctx.quadraticCurveTo(-15,14,-18,6); ctx.lineTo(-30,20); ctx.closePath(); ctx.fill();
+    const cols = ['#ff6b9a','#6bd3ff','#fff','#9bff6b'];
+    for (let i=0;i<6;i++){ ctx.fillStyle = cols[i%4]; ctx.fillRect(-24 + (i*3.3)%14, -6 + (i*7)%12, 3, 1.4); }
+    ctx.restore();
+  }
+  ctx.lineWidth = 2.2; ctx.strokeStyle = pal[3]; bananaBody(); ctx.stroke();
+  if (!boosting && skin === 'diamond') {
+    ctx.save(); bananaBody(); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    [[-22,-10,-12,12],[-12,-4,-2,14],[-2,0,8,12],[6,-2,18,6],[-18,4,4,-6],[0,10,20,-6]].forEach(([a,b,c,d]) => { ctx.moveTo(a,b); ctx.lineTo(c,d); });
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.moveTo(-12,-4); ctx.lineTo(-2,0); ctx.lineTo(-6,8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    const tw = 0.5 + 0.5*Math.sin(time*6);
+    ctx.fillStyle = `rgba(255,255,255,${tw})`;
+    ctx.beginPath(); ctx.moveTo(-14,-8); ctx.lineTo(-12,-4); ctx.lineTo(-8,-2); ctx.lineTo(-12,0); ctx.lineTo(-14,4); ctx.lineTo(-16,0); ctx.lineTo(-20,-2); ctx.lineTo(-16,-4); ctx.closePath(); ctx.fill();
+  }
+  if (!boosting && skin === 'golden') {
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-16,-6); ctx.quadraticCurveTo(-2,8,16,-2); ctx.stroke();
+  }
+  // stem & tip
+  ctx.fillStyle = skin === 'choco' && !boosting ? '#3a200c' : '#6b4a12';
+  ctx.save(); ctx.translate(-24,-10); ctx.rotate(-0.7); ctx.fillRect(-3,-7,5,8); ctx.restore();
+  ctx.fillStyle = '#6b4a12'; ctx.beginPath(); ctx.arc(26,-7,2.6,0,Math.PI*2); ctx.fill();
+  // speckles
+  ctx.fillStyle = 'rgba(140,90,10,.5)';
+  ctx.beginPath();
+  if (skin === 'spotty' && !boosting) {
+    [[-14,2,2],[-6,8,1.6],[2,9,2.2],[18,0,1.5],[-18,-4,1.4],[8,5,1.2],[-2,3,1.1]].forEach(([x,y,r]) => { ctx.moveTo(x+r,y); ctx.arc(x,y,r,0,Math.PI*2); });
+  } else if ((skin !== 'golden' && skin !== 'diamond') || boosting) {
+    ctx.arc(-8,6,1.6,0,Math.PI*2); ctx.moveTo(5.2,7); ctx.arc(4,7,1.2,0,Math.PI*2);
+  }
+  ctx.fill();
+  // face
+  if (dead) {
+    ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(9,-3); ctx.lineTo(15,3); ctx.moveTo(15,-3); ctx.lineTo(9,3); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(12,0,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#2a1d00'; ctx.beginPath(); ctx.arc(13.5,0.5,2.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(14.3,-0.6,0.9,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#7a4f00'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (boosting) ctx.arc(8,6,4.5,0,Math.PI); else ctx.arc(8,7,3.5,0.2,Math.PI*0.8);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,120,80,.35)'; ctx.beginPath(); ctx.ellipse(3,6,3,2,0,0,Math.PI*2); ctx.fill();
+  }
+  // front wing
+  ctx.save(); ctx.translate(-4,-4); ctx.rotate(wa);
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#b9cde0'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(-4,-13,10,18,-0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-2,-2); ctx.lineTo(-6,-20); ctx.moveTo(-6,-3); ctx.lineTo(-12,-17); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+// a banana with real chunks bitten out of its belly (drawn off-screen, then the bites are cut away)
+let biteCanvas = null;
+function drawBittenBanana(b, skin, dead, boosting, n, organs){
+  const k = dpr * scale, Wd = 110, Hd = 90;
+  if (!biteCanvas) biteCanvas = document.createElement('canvas');
+  if (biteCanvas.width !== Math.round(Wd*k)) { biteCanvas.width = Math.round(Wd*k); biteCanvas.height = Math.round(Hd*k); }
+  const oc = biteCanvas.getContext('2d');
+  oc.setTransform(1,0,0,1,0,0); oc.clearRect(0, 0, biteCanvas.width, biteCanvas.height);
+  oc.setTransform(k, 0, 0, k, Wd/2*k, Hd/2*k);
+  const keep = ctx; ctx = oc;
+  drawBanana({ x: 0, y: 0, rot: b.rot, wing: b.wing }, skin, dead, boosting);
+  if (organs && organs.length && !boosting) drawOrgans({ x: 0, y: 0, rot: b.rot }, organs);
+  // cut the bites out of the bottom edge, with little tooth bumps
+  oc.save(); oc.rotate(b.rot); oc.globalCompositeOperation = 'destination-out';
+  [[-11, 12], [3, 13], [15, 7]].slice(0, n).forEach(([x, y]) => {
+    oc.beginPath(); oc.arc(x, y, 7, 0, Math.PI*2); oc.fill();
+    for (let t = 0; t < 5; t++) { const a = Math.PI*1.1 + t * Math.PI*0.2; oc.beginPath(); oc.arc(x + Math.cos(a)*7, y + Math.sin(a)*7, 2.2, 0, Math.PI*2); oc.fill(); }
+  });
+  oc.globalCompositeOperation = 'source-over';
+  // creamy inside showing along each bite
+  [[-11, 12], [3, 13], [15, 7]].slice(0, n).forEach(([x, y]) => {
+    oc.save(); oc.beginPath(); bananaBody(); oc.clip();
+    oc.strokeStyle = '#fff3c4'; oc.lineWidth = 3; oc.beginPath(); oc.arc(x, y, 9, Math.PI*1.05, Math.PI*1.95); oc.stroke();
+    oc.restore();
+  });
+  oc.restore();
+  ctx = keep;
+  ctx.drawImage(biteCanvas, b.x - Wd/2, b.y - Hd/2, Wd, Hd);
+}
+function drawOrgans(b, organs){
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+  ctx.save(); bananaBody(); ctx.clip();
+  if (organs.includes('venom')) {
+    ctx.fillStyle = 'rgba(150,60,220,.5)'; ctx.fillRect(-32, -22, 64, 44);
+    ctx.fillStyle = 'rgba(230,190,255,.7)';
+    [[-14,2,2.2],[2,6,1.8],[14,-2,1.6]].forEach(([x,y,r]) => { ctx.beginPath(); ctx.arc(x, y + Math.sin(time*4 + x)*1.5, r, 0, Math.PI*2); ctx.fill(); });
+  }
+  if (organs.includes('acid')) {
+    ctx.fillStyle = 'rgba(105,60,15,.8)';
+    [[-18,-2,3.2],[-8,6,2.6],[4,8,3],[16,0,2.4],[-2,1,2],[10,4,1.8],[-14,6,1.6]].forEach(([x,y,r]) => { ctx.beginPath(); ctx.ellipse(x, y, r*1.3, r, 0.4, 0, Math.PI*2); ctx.fill(); });
+    ctx.fillStyle = 'rgba(80,45,10,.55)'; ctx.fillRect(16, -14, 16, 24);   // burnt tip
+  }
+  if (organs.includes('slime')) {
+    ctx.fillStyle = 'rgba(110,215,70,.8)';
+    [[-20,-9,6,4],[-9,-3,7,4.5],[3,-1,6,4],[14,-5,5,3.5]].forEach(([x,y,rx,ry]) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0.2, 0, Math.PI*2); ctx.fill(); });
+    ctx.fillStyle = 'rgba(220,255,200,.8)';
+    [[-10,-4],[4,-2]].forEach(([x,y]) => { ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI*2); ctx.fill(); });
+  }
+  ctx.restore();
+  if (organs.includes('slime')) {   // goo hanging off the bottom
+    ctx.fillStyle = 'rgba(110,215,70,.85)';
+    [[-8, 11], [6, 10]].forEach(([x, y], i) => {
+      const len = 4 + (Math.sin(time*3 + i*2) + 1) * 3;
+      ctx.beginPath(); ctx.ellipse(x, y + len/2, 2.2, len/2 + 1, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y + len + 2, 2.6, 0, Math.PI*2); ctx.fill();
+    });
+  }
+  ctx.restore();
+}
+function drawPlayer(){
+  if (state === 'eaten' && eat) {
+    if (eat.t >= 0.5 && !(eat.hasLife && eat.t >= 2.1)) return;   // inside the snake!
+    const sc = eat.t < 0.5 ? 1 - eat.t/0.5*0.6 : 0.4 + Math.min(1, (eat.t - 2.1)/0.35)*0.6;
+    ctx.save(); ctx.translate(banana.x, banana.y); ctx.scale(sc, sc);
+    drawBanana({ x: 0, y: 0, rot: banana.rot, wing: 0.5 }, save.skin, eat.t < 0.5, false);
+    if (curP && curP.organs.length) drawOrgans({ x: 0, y: 0, rot: banana.rot }, curP.organs);
+    ctx.restore();
+    return;
+  }
+  const boosting = boost > 0 && state === 'play';
+  const blink = grace > 0 && state === 'play' && Math.floor(time*12) % 2 === 0;
+  ctx.save();
+  if (blink) ctx.globalAlpha = 0.4;
+  const dead = state === 'dying' || state === 'over' || (curP && !curP.alive);
+  if (curP && curP.bites) drawBittenBanana(banana, save.skin, dead, boosting, curP.bites, curP.organs);
+  else {
+    drawBanana(banana, save.skin, dead, boosting);
+    if (curP && curP.organs.length && !boosting) drawOrgans(banana, curP.organs);
+  }
+  ctx.restore();
+  if (coop && curP && state !== 'menu') {
+    const tag = `P${curP.id}`, col = curP.id === 1 ? '#ffe14d' : '#7fe3ff';
+    ctx.fillStyle = 'rgba(40,30,10,.55)'; roundRect(banana.x - 17, banana.y - 50, 34, 20, 10); ctx.fill();
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.font = '700 14px Fredoka, system-ui, sans-serif';
+    ctx.fillText(tag, banana.x, banana.y - 35);
+  }
+  if (boosting) {
+    ctx.strokeStyle = '#ff5fae'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(banana.x, banana.y, 38, -Math.PI/2, -Math.PI/2 + Math.PI*2*(boost/boostMax)); ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+}
+function drawSpeedLines(){
+  if (!(boost > 0 && state === 'play')) return;
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+  for (let i=0;i<10;i++){
+    const y = (i*67 + time*37) % (H - 80);
+    const x = W - ((time*1400 + i*211) % (W + 200));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60 + (i%3)*30, y); ctx.stroke();
+  }
+}
+function drawGround(){
+  const th = theme();
+  if (th === 'jungle') { drawJungleGround(); return; }
+  if (th === 'factory') { drawFactoryGround(); return; }
+  ctx.fillStyle = '#d9b26a'; ctx.fillRect(-20, H-70, W+40, 90);
+  ctx.fillStyle = '#5fb44a'; ctx.fillRect(-20, H-70, W+40, 16);
+  ctx.fillStyle = '#4c9a3a';
+  for (let x = -groundX - 48; x < W + 48; x += 48) {
+    ctx.beginPath(); ctx.moveTo(x, H-54); ctx.lineTo(x+24, H-54); ctx.lineTo(x+12, H-46); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#c79d55';
+  for (let x = -groundX - 48; x < W + 48; x += 48) { ctx.fillRect(x+10, H-30, 16, 4); ctx.fillRect(x+34, H-16, 10, 3); }
+}
+function drawParticles(){
+  particles.forEach(p => { ctx.fillStyle = p.c + Math.max(0,p.life/p.max).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+}
+function pill(x, y, w, text){
+  ctx.fillStyle = 'rgba(40,30,10,.4)'; roundRect(x, y, w, 30, 15); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '700 17px Fredoka, system-ui, sans-serif';
+  ctx.fillText(text, x + w/2, y + 21);
+}
+function drawHUD(){
+  ctx.textAlign = 'center';
+  ctx.font = '700 56px Fredoka, system-ui, sans-serif';
+  ctx.lineWidth = 8; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+  ctx.strokeText(score, W/2, 90); ctx.fillText(score, W/2, 90);
+  if (mode === 'boss') { pill(12, 18, 76, '👑 Boss'); drawBossBar(); }
+  else if (mode === 'custom') { pill(12, 18, 64, '🛠️'); if (boss) drawBossBar(); else drawProgressBar(); }
+  else pill(12, 18, 64, `Lv ${level}`);
+  pill(12, 54, 76, `🍌 ${mode === 'custom' ? runBananas : save.bananas}`);
+  let py = 90;
+  if (coop) players.forEach(p => { const sh = p === curP ? shield : p.shield; pill(12, py, 84, p.alive ? `P${p.id} ❤️ ${sh}` : `P${p.id} 💀`); py += 36; });
+  else if (shield > 0) { pill(12, py, 64, `❤️ ${shield}`); py += 36; }
+  if (save.shakes > 0 && mode !== 'custom') pill(12, py, 64, `🥤 ${save.shakes}`);
+  popups.forEach(p => {
+    ctx.globalAlpha = Math.max(0, 1 - p.t/0.9);
+    ctx.textAlign = 'center';
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+    ctx.strokeText(p.text, p.x, p.y - p.t*40); ctx.fillText(p.text, p.x, p.y - p.t*40);
+    ctx.globalAlpha = 1;
+  });
+}
+function drawProgressBar(){
+  const narrow = W < 460, w = narrow ? W - 116 : Math.min(280, W - 120), x = narrow ? 100 : (W - w)/2, y = narrow ? 124 : 108, f = Math.min(1, customDist / finishAt);
+  ctx.fillStyle = 'rgba(40,30,10,.5)'; roundRect(x - 3, y - 3, w + 6, 18, 9); ctx.fill();
+  ctx.fillStyle = '#7ddc5a'; if (f > 0) { roundRect(x, y, Math.max(12, w * f), 12, 6); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '700 13px Fredoka, system-ui, sans-serif';
+  ctx.fillText(`🏁 ${customLevel.name}`, x + w/2, y + 32);
+}
+function drawBanner(){
+  if (!banner) return;
+  const t = banner.t;
+  const a = t < 0.3 ? t/0.3 : t > 2.1 ? Math.max(0, (2.6 - t)/0.5) : 1;
+  const s = t < 0.3 ? 0.7 + 0.3*(t/0.3) : 1;
+  // keep messages away from the snake's tail while you are being eaten, so you can see where you pop out
+  let by = H*0.34;
+  if (boss && boss.type === 'snake' && boss.segs && (state === 'eaten' || state === 'dying')) {
+    const tl = boss.segs[boss.segs.length - 1];
+    by = (tl.y + boss.y) / 2 < H*0.45 ? H*0.66 : H*0.2;
+  }
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(W/2, by); ctx.scale(s, s);
+  ctx.textAlign = 'center';
+  ctx.font = '700 48px Fredoka, system-ui, sans-serif';
+  ctx.lineWidth = 8; ctx.strokeStyle = '#8a5d00'; ctx.fillStyle = '#ffe14d';
+  ctx.strokeText(banner.title, 0, 0); ctx.fillText(banner.title, 0, 0);
+  ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(60,40,0,.8)'; ctx.fillStyle = '#fff';
+  ctx.strokeText(banner.name, 0, 34); ctx.fillText(banner.name, 0, 34);
+  ctx.font = '500 18px Fredoka, system-ui, sans-serif';
+  ctx.strokeText(banner.sub, 0, 60); ctx.fillText(banner.sub, 0, 60);
+  ctx.restore();
+}
+function render(){
+  if (state === 'editor' && ed) { renderEditor(); return; }
+  ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+  if (shake > 0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
+  drawSky();
+  drawSpeedLines();
+  drawPipes();
+  pipes.forEach(p => { if (p.turret) drawTurret(p); });
+  pickups.forEach(s => { if (s.x < W + 40) s.kind === 'star' ? drawStar(s) : drawPickupBanana(s); });
+  if (mode === 'custom' && customLevel && state !== 'menu' && !(boss && !won)) drawFinish(W*0.3 + finishAt - customDist);
+  drawGround();
+  drawBoss();
+  monsters.forEach(m => { if (m.x < W + 50) drawMonster(m); });
+  fturrets.forEach(drawFlyTurret);
+  drawShots();
+  bullets.forEach(drawBullet);
+  drawParticles();
+  if (state === 'menu' || !players.length) drawPlayer();
+  else {
+    const keep = curP; if (keep) swapOut(keep);
+    players.forEach(p => { if (p.alive || p.falling || p === keep) { swapIn(p); drawPlayer(); } });
+    if (keep) swapIn(keep);
+  }
+  if (state === 'play' || state === 'dying' || state === 'win' || state === 'cleared' || state === 'eaten') { drawHUD(); drawBanner(); }
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash*2})`; ctx.fillRect(-20,-20,W+40,H+40); }
+}
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.033, (now - last)/1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

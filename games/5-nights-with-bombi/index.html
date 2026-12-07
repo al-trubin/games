@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>5 Nights with Bombi</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#000;color:#eee;font-family:"Comic Sans MS","Chalkboard SE","Marker Felt",system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+#app{position:relative;max-width:820px;height:100%;margin:0 auto;display:flex;flex-direction:column;padding:8px;gap:8px}
+#hud{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:2px 6px;font-weight:bold}
+#clock{font-size:24px;color:#ffd34d}
+#strikes span{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #aaa;margin-left:4px;vertical-align:middle}
+#strikes span.x{background:#e33;border-color:#e33}
+#office{position:relative;flex:1;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;min-height:0;background:radial-gradient(ellipse at 50% 75%,#2c2736 0%,#110e16 75%);border-radius:14px;padding:10px;overflow:hidden;transition:filter .2s}
+#office.nopower{filter:brightness(.4) saturate(.5)}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0}
+.doorway{position:relative;flex:1;background:#040406;border:6px solid #3a3340;border-bottom:none;border-radius:10px 10px 0 0;overflow:hidden;min-height:110px}
+.doorway.lit{background:radial-gradient(ellipse at 50% 25%,#fff7cc 0%,#cdb86a 50%,#3b3420 100%)}
+.mon{position:absolute;left:50%;bottom:0;width:88%;transform:translateX(-50%);opacity:0}
+.mon svg{width:100%;height:auto;display:block}
+.doorway.lit .mon.here{opacity:1}
+.doorway.lit .mon.here svg{animation:idle .9s ease-in-out infinite alternate;transform-origin:50% 100%}
+@keyframes idle{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-4%) rotate(1.5deg)}}
+.doorpanel{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#5b5f66 0 18px,#4a4e55 18px 22px);border-bottom:6px solid #2d3035;transform:translateY(-102%);transition:transform .15s ease-in;z-index:2}
+.doorway.closed .doorpanel{transform:translateY(0)}
+.warnbar{position:absolute;left:8%;right:8%;bottom:10px;height:12px;border:2px solid #000;border-radius:6px;background:#222;z-index:3;display:none;overflow:hidden}
+.warnbar i{display:block;height:100%;width:0;background:#e33}
+.doorway.warn .warnbar{display:block}
+.doorway.warn .doorpanel{animation:blink .4s infinite alternate}
+@keyframes blink{to{filter:brightness(1.6) sepia(1) hue-rotate(-40deg)}}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn{font:inherit;font-size:16px;font-weight:bold;padding:12px 4px;border-radius:12px;border:3px solid #000;cursor:pointer;color:#111;box-shadow:0 4px 0 #000;touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn:disabled{opacity:.35}
+.light{background:#ffe27a}.light.on{background:#fff;box-shadow:0 0 14px #ffe27a,0 4px 0 #000}
+.door{background:#ff8a8a}.door.on{background:#7affa0}
+#center{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;min-height:0;position:relative}
+#vent{margin-top:4px;width:80%;max-width:150px;aspect-ratio:1.3;border:5px solid #555b63;border-radius:8px;background:repeating-linear-gradient(0deg,#2a2e34 0 8px,#07070a 8px 14px);position:relative}
+#vent .lbl{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:#777}
+#ventEyes{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:18%}
+#ventEyes i{width:16%;aspect-ratio:1;border-radius:50%;background:#ffe14a;box-shadow:0 0 12px #ffe14a,0 0 4px #fff inset}
+#vent.crawly{animation:rattle .12s infinite}
+#vent.crawly #ventEyes{display:flex}
+@keyframes rattle{0%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}100%{transform:translate(-1px,-2px)}}
+#elec{position:absolute;inset:-12%;display:none;cursor:pointer;animation:spin 1.2s linear infinite, flick .15s infinite alternate;z-index:2}
+#elec svg{width:100%;height:100%}
+#elec.here{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flick{to{opacity:.6}}
+#office.zap{animation:zap .12s infinite alternate}
+@keyframes zap{to{background:radial-gradient(ellipse at 50% 75%,#203a5a 0%,#0a1220 75%)}}
+#msg{min-height:60px;text-align:center;font-size:14px;color:#ffd34d;padding:0 4px;transition:opacity .4s}
+#desk{width:100%;height:28px;background:#4a3a2c;border-radius:6px 6px 0 0;border:3px solid #2a2018}
+#bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#bar .btn{font-size:14px;padding:12px 2px}
+#genBtn{background:#ffb347}#genBtn.off{background:#555;color:#eee}
+#camBtn{background:#8ad2ff}#camBtn.on{background:#fff}
+#turnBtn{background:#c9a0ff}#turnBtn.on{background:#fff}
+/* camera */
+#cam{position:absolute;inset:0;background:#06110a;z-index:5;display:none;flex-direction:column;padding:10px;gap:8px}
+#cam.open{display:flex}
+#cam h3{margin:0;font-size:14px;color:#7f7;display:flex;justify-content:space-between}
+#camwarn{height:12px;border:2px solid #000;border-radius:6px;background:#222;overflow:hidden;flex:none}
+#camwarn i{display:block;height:100%;width:0;background:#e33}
+#feed{position:relative;flex:1;min-height:0;border:3px solid #2a5;border-radius:8px;overflow:hidden}
+#feed::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 2px,transparent 2px 4px);animation:stat .2s steps(2) infinite;pointer-events:none}
+@keyframes stat{50%{background-position:0 2px}}
+#feed b{position:absolute;top:5px;left:8px;font-size:14px;color:#9f9;z-index:2;text-shadow:1px 1px 0 #000}
+#feed .rec{position:absolute;top:5px;right:8px;color:#f44;font-size:12px;z-index:2;animation:flick .6s infinite alternate}
+#feedWho{position:absolute;inset:28px 8px 8px;display:flex;align-items:flex-end;justify-content:center;gap:8px}
+#feedWho .m{width:32%;max-width:120px;text-align:center;font-size:12px;color:#ff7070;font-weight:bold;filter:grayscale(.5) brightness(.9)}
+#feedWho .m svg{width:100%;height:auto;display:block}
+#feedWho .empty{align-self:center;color:#6a6;font-size:14px}
+.f-stage{background:linear-gradient(#18261a 62%,#3a2a18 62%)}
+.f-hl{background:linear-gradient(100deg,#0b140d 0 25%,#1a2b1c 25% 75%,#0b140d 75%)}
+.f-hr{background:linear-gradient(80deg,#0b140d 0 25%,#1a2b1c 25% 75%,#0b140d 75%)}
+.f-vent{background:radial-gradient(ellipse at 50% 55%,#1e2c22 0 30%,#060b07 31% 40%,#1e2c22 41%)}
+.f-back{background:radial-gradient(ellipse at 50% 90%,#20302a,#040806 70%)}
+.f-gen{background:linear-gradient(#142018,#0a120c)}
+.f-office{background:linear-gradient(#1c1a22 65%,#2d2418 65%)}
+#feedHint{position:absolute;top:24px;left:8px;font-size:11px;color:#8c8;z-index:2;text-shadow:1px 1px 0 #000}
+#mapWrap{flex:none;position:relative}
+#mapWrap .mt{display:block;text-align:center;font-size:11px;color:#7c7;margin-bottom:3px}
+#camGrid{display:grid;grid-template-columns:1fr 1.25fr 1fr;grid-template-rows:1fr 1fr .6fr 1.2fr 1fr;
+  grid-template-areas:"stage stage stage" "hl gen hr" "hl vent hr" "hl office hr" ". back .";
+  gap:5px;height:min(36vh,250px);background:#04100a;padding:6px;border:2px solid #2a5;border-radius:8px}
+#camGrid button{font:inherit;font-size:11px;font-weight:bold;padding:2px;border-radius:6px;border:2px solid #2a5;background:#0e2414;color:#9f9;line-height:1.1;position:relative;cursor:pointer}
+#camGrid button small{font-weight:normal;opacity:.85}
+#camGrid button[data-c="vent"]{background:repeating-linear-gradient(90deg,#0e2414 0 8px,#163a20 8px 12px);border-style:dashed}
+#camGrid button[data-c="office"]{background:#1d2a1d;border-color:#ffd34d;color:#ffd34d}
+#camGrid button[data-c="hl"]{border-right:6px solid #a86}
+#camGrid button[data-c="hr"]{border-left:6px solid #a86}
+#camGrid button[data-c="back"]{border-top:6px solid #a86}
+#camGrid button.sel{background:#7f7;color:#000;border-color:#fff}
+#camGrid button.alert::after{content:"";position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:#f33;box-shadow:0 0 6px #f33;animation:flick .4s infinite alternate}
+/* back door view */
+#back{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;padding:12px;gap:10px;background:radial-gradient(ellipse at 50% 80%,#241d2c,#08060c 80%)}
+#back.open{display:flex}
+#back h3{margin:0;font-size:15px;color:#c9a0ff}
+#backdoor{position:relative;flex:1;width:min(60%,260px);min-height:0;border:8px solid #3a3340;border-bottom:none;border-radius:10px 10px 0 0;background:radial-gradient(ellipse at 50% 30%,#5a5068 0%,#2a2433 55%,#0e0b12 100%);overflow:visible}
+#leaf{position:absolute;top:0;bottom:0;left:-8px;width:100%;background:repeating-linear-gradient(90deg,#6b4a2e 0 14px,#5a3d25 14px 16px);border:4px solid #2a1c10;transform-origin:0 50%;transform:perspective(500px) rotateY(-70deg);z-index:1;pointer-events:none}
+#shadowMon{position:absolute;left:50%;bottom:0;width:72%;transform:translateX(-50%);display:none;z-index:2}
+#shadowMon svg{width:100%;height:auto;display:block}
+#shadowMon.here{display:block;animation:sway 1.4s ease-in-out infinite alternate}
+@keyframes sway{from{transform:translateX(-50%) rotate(-2deg)}to{transform:translateX(-50%) rotate(2deg)}}
+#shadowMon.zapped{display:block;animation:zapAway .8s ease-in forwards}
+@keyframes zapAway{0%{transform:translateX(-50%);filter:drop-shadow(0 0 10px #4af) brightness(2)}20%{transform:translateX(-46%) rotate(8deg);filter:drop-shadow(0 0 16px #4af) brightness(3)}40%{transform:translateX(-54%) rotate(-8deg)}100%{transform:translateX(-50%) translateY(-20%) scale(.15);opacity:0}}
+#backfx{position:absolute;inset:0;pointer-events:none;z-index:3}
+#backfx svg{width:100%;height:100%}
+#shockBtn{width:min(80%,300px);font-size:20px;background:#4aa8ff;flex:none;position:relative;z-index:4}
+#shadowMon,#backfx{pointer-events:none}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(0,0,0,.92);overflow:auto}
+.overlay.show{display:flex}
+#menu{justify-content:flex-start}
+h1{margin:0 0 6px;font-size:32px;color:#ffd34d;text-shadow:3px 3px 0 #a22}
+h2{margin:6px 0;font-size:24px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:12px 0}
+.card{background:#1b1822;border:3px solid #3a3340;border-radius:12px;padding:8px;font-size:13px;text-align:left}
+.card .pic{height:76px;display:flex;justify-content:center;margin-bottom:4px}
+.card .pic svg{height:100%;width:auto}
+.card .pic.lit{background:radial-gradient(ellipse,#fff7cc,#cdb86a 70%,transparent 72%)}
+.card .pic.dim{background:radial-gradient(ellipse,#6a5f78,#2a2433 70%,transparent 72%)}
+.card b{color:#ffd34d;font-size:15px}
+.big{font-size:22px;padding:14px 26px;background:#ffd34d;margin:6px}
+/* jumpscare */
+#scare{background:#000;z-index:30;padding:0;overflow:hidden}
+#scare .room{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 60%,#2a2230 0%,#000 70%);opacity:0}
+#scare.dark .room{animation:roomflick .5s steps(2) forwards}
+@keyframes roomflick{0%{opacity:1}30%{opacity:0}50%{opacity:.8}70%{opacity:0}100%{opacity:.35}}
+#scare.go .room{background:radial-gradient(ellipse at 50% 50%,#7a0000 0%,#1a0000 75%);opacity:1}
+#rusher{position:absolute;left:50%;top:50%;width:min(78vw,62vh);margin-left:calc(min(78vw,62vh) / -2);margin-top:calc(min(78vw,62vh) / -2);opacity:0}
+#bob{transform-origin:50% 100%}
+#bob svg{width:100%;height:auto;display:block;overflow:visible}
+#scare.walk #bob{animation:walk var(--ws,.25s) ease-in-out infinite alternate}
+@keyframes walk{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-7%)}}
+#scare.go #bob{animation:shake .06s linear infinite}
+@keyframes shake{0%{transform:translate(-3%,2%) rotate(-2deg)}50%{transform:translate(3%,-2%) rotate(2deg)}100%{transform:translate(-2%,-3%) rotate(1deg)}}
+.eye,.eyes,.arm{transform-box:fill-box;transform-origin:center}
+.arm{transform-origin:0% 60%}
+#scare.go .eye{animation:eyep .1s infinite alternate}
+@keyframes eyep{to{transform:scale(1.4);filter:drop-shadow(0 0 8px #f00)}}
+#scare.go .eyes{animation:eyesg .25s forwards}
+@keyframes eyesg{to{transform:scale(1.9)}}
+#scare.walk.lomi .arm,#scare.go.lomi .arm{animation:swipe .16s ease-in-out infinite alternate}
+@keyframes swipe{from{transform:rotate(-40deg)}to{transform:rotate(25deg)}}
+#scare.go.watcher .lines line{animation:redl .08s infinite alternate}
+@keyframes redl{to{stroke:#ff2222}}
+#scare.electric #bob svg{animation:spin .5s linear infinite}
+#scare.go.electric #bob svg{animation:spin .15s linear infinite}
+/* Shadow's extra-scary screamer */
+.armL,.armR,.grin{transform-box:fill-box}
+.armL{transform-origin:100% 0%}.armR{transform-origin:0% 0%}.grin{transform-origin:50% 0%}
+#scare.shadow.red .eyes ellipse{fill:#ff1a1a;filter:drop-shadow(0 0 5px #f00)}
+#scare.go.shadow .armL{animation:reachL .25s ease-out forwards}
+#scare.go.shadow .armR{animation:reachR .25s ease-out forwards}
+@keyframes reachL{to{transform:rotate(105deg)}}
+@keyframes reachR{to{transform:rotate(-105deg)}}
+#scare.go.shadow .grin{animation:grinOpen .3s ease-out forwards}
+@keyframes grinOpen{to{transform:scale(1.3,3.2);stroke:#ff4040}}
+#scare.go.shadow #bob svg{filter:drop-shadow(-24px 0 0 rgba(170,70,255,.45)) drop-shadow(24px 0 0 rgba(255,40,80,.35))}
+#scare.go.shadow .room{background:radial-gradient(ellipse at 50% 45%,#3a0050 0%,#000 70%);animation:pulseRoom .12s steps(2) infinite}
+@keyframes pulseRoom{50%{filter:brightness(.4)}}
+#scare.shadow #boo{font-size:clamp(34px,10vw,80px);color:#ff3b3b;text-shadow:4px 4px 0 #2a0040}
+/* the monster jumps at you and eats you */
+#zoom{position:absolute;inset:0}
+.mouth{display:none;transform-box:fill-box;transform-origin:center}
+#scare.eat .mouth{display:inline;animation:mouthOpen .45s ease-out forwards}
+@keyframes mouthOpen{from{transform:scale(.4,.1)}to{transform:scale(1.5,2.3)}}
+#scare.eat #bob{animation:none}
+#scare.eat.electric #bob svg{animation:none}
+#scare.eat .grin,#scare.eat #boo{display:none}
+#munch{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#6a0018 0%,#2a0008 60%,#0a0002 100%);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;font-weight:bold;color:#ff8090;text-align:center;padding:20px}
+#munch.show{display:flex}
+#munch b{font-size:clamp(40px,12vw,90px);animation:munchy .22s ease-in-out infinite alternate}
+#munch span{font-size:clamp(18px,5vw,30px);color:#aaa;margin-top:8px}
+@keyframes munchy{from{transform:scale(1,1)}to{transform:scale(1.15,.8)}}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#fx{position:absolute;inset:0;pointer-events:none}
+#fx svg{position:absolute;inset:0;width:100%;height:100%}
+.scratch path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .14s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.bolt{animation:boltf .16s steps(1) infinite}
+@keyframes boltf{50%{opacity:0}}
+#boo{position:absolute;left:0;right:0;bottom:8%;text-align:center;font-size:clamp(50px,14vw,110px);font-weight:bold;color:#fff;text-shadow:5px 5px 0 #a00;opacity:0;transform:scale(.3)}
+#scare.go #boo{animation:booIn .25s ease-out forwards, shake .07s linear .25s infinite}
+@keyframes booIn{to{opacity:1;transform:scale(1)}}
+#staticCv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none;z-index:5}
+#strike{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;background:rgba(60,0,0,.55)}
+#strike.show{display:flex}
+#strike .w{width:min(40vw,200px)}
+#strike .w svg{width:100%}
+#strike p{font-size:22px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 #000;margin:6px;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><div id="night">Night 1</div><div id="clock">12 AM</div><div id="strikes">Rules: <span></span><span></span><span></span></div></div>
+  <div id="office">
+    <div class="side">
+      <div class="doorway" id="dwL"><div class="mon" data-m="bombi"></div><div class="mon" data-m="lomi"></div><div class="doorpanel"></div><div class="warnbar"><i></i></div></div>
+      <div class="btns"><button class="btn light" id="lightL">LIGHT</button><button class="btn door" id="doorL">CLOSE</button></div>
+    </div>
+    <div id="center">
+      <div id="vent"><div id="ventEyes"><i></i><i></i></div><div id="elec"></div><div class="lbl">VENT</div></div>
+      <div id="msg"></div>
+      <div id="desk"></div>
+    </div>
+    <div class="side">
+      <div class="doorway" id="dwR"><div class="mon" data-m="bombi"></div><div class="mon" data-m="lomi"></div><div class="doorpanel"></div><div class="warnbar"><i></i></div></div>
+      <div class="btns"><button class="btn light" id="lightR">LIGHT</button><button class="btn door" id="doorR">CLOSE</button></div>
+    </div>
+    <div id="cam">
+      <h3><span>📷 CAMERAS</span><span>Watcher is watching… 👁</span></h3>
+      <div id="camwarn"><i></i></div>
+      <div id="feed"><b id="feedName"></b><span id="feedHint"></span><span class="rec">● REC</span><div id="feedWho"></div></div>
+      <div id="mapWrap"><span class="mt">MAP · tap a room</span><div id="camGrid"></div></div>
+    </div>
+    <div id="back">
+      <h3>The door behind you…</h3>
+      <div id="backdoor"><div id="leaf"></div><div id="shadowMon"></div><div id="backfx"></div></div>
+      <button class="btn" id="shockBtn">⚡ ELECTRIC</button>
+    </div>
+  </div>
+  <div id="bar">
+    <button class="btn" id="genBtn">🔌 GENERATOR</button>
+    <button class="btn" id="camBtn">📷 CAMERA</button>
+    <button class="btn" id="turnBtn">↩ TURN AROUND</button>
+  </div>
+</div>
+
+<div class="overlay show" id="menu">
+  <h1>5 NIGHTS WITH BOMBI</h1>
+  <div>Survive from 12 AM to 6 AM!</div>
+  <div class="cards" id="cards"></div>
+  <button class="btn big" id="startBtn">START NIGHT 1</button>
+</div>
+
+<div class="overlay" id="scare"><div class="room"></div><div id="zoom"><div id="rusher"><div id="bob"></div></div></div><div id="fx"></div><div id="flash"></div><div id="boo">BOO!</div><div id="munch"><b>GULP!</b><span id="munchTxt"></span><span>*munch munch munch*</span></div><canvas id="staticCv" width="160" height="100"></canvas></div>
+
+<div class="overlay" id="over">
+  <h1>GAME OVER</h1>
+  <h2 id="overSub"></h2>
+  <p id="overTip" style="max-width:420px"></p>
+  <button class="btn big" id="retryBtn">TRY AGAIN</button>
+  <button class="btn" id="menuBtn" style="background:#ccc;padding:10px 20px">MENU</button>
+</div>
+
+<div class="overlay" id="win">
+  <h1>6 AM! 🎉</h1>
+  <h2 id="winSub"></h2>
+  <button class="btn big" id="nextBtn">NEXT NIGHT</button>
+  <button class="btn" id="menuBtn2" style="background:#ccc;padding:10px 20px">MENU</button>
+</div>
+
+<div id="strike"><div class="w" id="strikeFace"></div><p id="strikeText"></p></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- Character drawings ----------
+function starPts(R) {
+  const p = [];
+  for (let i = 0; i < 7; i++) {
+    const k = (i * 3) % 7, a = -Math.PI / 2 + k * 2 * Math.PI / 7;
+    p.push((R * Math.cos(a)).toFixed(1) + ',' + (R * Math.sin(a)).toFixed(1));
+  }
+  return p.join(' ');
+}
+function rays() {
+  let s = '';
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2 * Math.PI / 14 + 0.2, r1 = 40 + (i % 2) * 4, r2 = 55;
+    s += `<line x1="${(r1*Math.cos(a)).toFixed(1)}" y1="${(r1*Math.sin(a)).toFixed(1)}" x2="${(r2*Math.cos(a)).toFixed(1)}" y2="${(r2*Math.sin(a)).toFixed(1)}"/>`;
+  }
+  return s;
+}
+function crawlyLegs() {
+  let s = '';
+  for (let x = 22; x <= 118; x += 16) s += `<line x1="${x}" y1="58" x2="${x + (x < 70 ? -10 : 10)}" y2="86"/>`;
+  return s;
+}
+const SVG = {
+  bombi: `<svg viewBox="0 0 120 110"><path d="M30 6 L90 6 L94 62 L114 62 L114 106 L99 106 L99 78 L23 78 L23 106 L7 106 L7 62 L27 62 Z" fill="#f4e4da" stroke="#222" stroke-width="3" stroke-linejoin="round"/><g class="eye"><circle cx="58" cy="34" r="17" fill="#8a8a8a" stroke="#222" stroke-width="2.5"/><path d="M47 21 A17 17 0 0 0 47 47 A14 14 0 0 1 47 21Z" fill="#d22"/></g></svg>`,
+  lomi: `<svg viewBox="0 0 130 150"><path d="M22 148 C10 90 12 14 62 12 C104 10 112 44 92 58 C84 64 82 90 86 148 Z" fill="#d8dbbf" stroke="#222" stroke-width="3"/><g class="eyes"><circle cx="56" cy="40" r="6" fill="#fff" stroke="#222" stroke-width="2.5"/><circle cx="76" cy="40" r="6" fill="#fff" stroke="#222" stroke-width="2.5"/></g><g class="arm"><path d="M62 92 C80 86 98 78 110 70 L114 77 C100 87 82 96 64 102 Z" fill="#d8dbbf" stroke="#222" stroke-width="3"/><g stroke="#c0182b" stroke-width="3" stroke-linecap="round"><line x1="111" y1="70" x2="119" y2="57"/><line x1="114" y1="73" x2="125" y2="63"/><line x1="115" y1="77" x2="128" y2="71"/></g></g></svg>`,
+  electric: `<svg viewBox="-60 -60 120 120"><g stroke="#4aa8ff" stroke-width="3.5" stroke-linecap="round">${rays()}</g><polygon points="${starPts(38)}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><ellipse cx="0" cy="0" rx="8" ry="11" fill="#fff" stroke="#111" stroke-width="2"/><circle cx="1" cy="1" r="4" fill="#111"/></svg>`,
+  watcher: `<svg viewBox="0 0 120 160"><g fill="#15151c" stroke="#eee" stroke-width="3" stroke-linecap="round"><path d="M45 86 L45 105 C30 108 20 118 18 160 M75 86 L75 105 C90 108 100 118 102 160" fill="none"/><ellipse cx="60" cy="48" rx="34" ry="44"/><g class="lines"><line x1="52" y1="6" x2="52" y2="91"/><line x1="62" y1="5" x2="62" y2="91"/><line x1="27" y1="52" x2="93" y2="52"/><line x1="27" y1="61" x2="52" y2="61"/></g><line x1="34" y1="134" x2="34" y2="150"/><line x1="86" y1="134" x2="86" y2="150"/></g></svg>`,
+  crawly: `<svg viewBox="0 0 140 92"><g stroke="#8a7aa0" stroke-width="4" stroke-linecap="round">${crawlyLegs()}</g><ellipse cx="70" cy="45" rx="60" ry="28" fill="#3b3346" stroke="#8a7aa0" stroke-width="3"/><g class="eye"><circle cx="52" cy="40" r="11" fill="#ffe14a" stroke="#111" stroke-width="2.5"/><circle cx="52" cy="42" r="4" fill="#111"/><circle cx="88" cy="40" r="11" fill="#ffe14a" stroke="#111" stroke-width="2.5"/><circle cx="88" cy="42" r="4" fill="#111"/></g><path d="M56 60 Q70 69 84 60" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>`,
+  shadow: `<svg viewBox="0 0 100 170"><g class="armL"><path d="M30 64 L10 132" stroke="#7a6a90" stroke-width="12" stroke-linecap="round"/><path d="M30 64 L10 132" stroke="#241c2e" stroke-width="7" stroke-linecap="round"/></g><g class="armR"><path d="M70 64 L90 132" stroke="#7a6a90" stroke-width="12" stroke-linecap="round"/><path d="M70 64 L90 132" stroke="#241c2e" stroke-width="7" stroke-linecap="round"/></g><path d="M30 58 L26 166 L46 166 L50 112 L54 166 L74 166 L70 58 Z" fill="#241c2e" stroke="#7a6a90" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="34" r="27" fill="#241c2e" stroke="#7a6a90" stroke-width="3"/><g class="eyes"><ellipse cx="40" cy="31" rx="6" ry="8" fill="#fff"/><ellipse cx="60" cy="31" rx="6" ry="8" fill="#fff"/></g><path class="grin" d="M36 46 L41 51 L46 46 L51 51 L56 46 L61 51 L65 46" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+};
+// Each monster gets a hidden mouth that opens when it eats you
+function mouthSvg(cx, cy, rx, ry) {
+  let teeth = '';
+  const w = rx * .32;
+  for (let i = 0; i < 4; i++) {
+    const x = cx - rx * .6 + i * (rx * 1.2 / 3);
+    teeth += `<polygon points="${(x - w / 2).toFixed(1)},${(cy - ry * .8).toFixed(1)} ${(x + w / 2).toFixed(1)},${(cy - ry * .8).toFixed(1)} ${x.toFixed(1)},${(cy - ry * .25).toFixed(1)}" fill="#fff"/>`;
+    teeth += `<polygon points="${(x - w / 2).toFixed(1)},${(cy + ry * .8).toFixed(1)} ${(x + w / 2).toFixed(1)},${(cy + ry * .8).toFixed(1)} ${x.toFixed(1)},${(cy + ry * .3).toFixed(1)}" fill="#fff"/>`;
+  }
+  return `<g class="mouth"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#2a0006" stroke="#111" stroke-width="2.5"/><ellipse cx="${cx}" cy="${cy + ry * .45}" rx="${rx * .55}" ry="${ry * .3}" fill="#d4506a"/>${teeth}</g>`;
+}
+const MOUTHS = { bombi: [60, 64, 22, 9], lomi: [66, 64, 16, 10], electric: [0, 22, 14, 8], watcher: [60, 74, 18, 9], crawly: [70, 62, 22, 9], shadow: [50, 50, 15, 8] };
+for (const id in MOUTHS) SVG[id] = SVG[id].replace(/<\/svg>$/, mouthSvg(...MOUTHS[id]) + '</svg>');
+const NAMES = { bombi: 'Bombi', lomi: 'Lomi', electric: 'Electric', watcher: 'The Watcher', crawly: 'Crawly', shadow: 'Shadow' };
+const TIPS = {
+  bombi: 'Tip: press LIGHT on each door. If you see Bombi, close that door fast!',
+  lomi: 'Tip: Lomi is super fast. When you hear footsteps, check both lights right away!',
+  electric: 'Tip: when Electric shows up in your room, tap him to look at him!',
+  watcher: "Tip: don't stare at the camera, and open the doors again after the monster goes away.",
+  crawly: 'Tip: when you see yellow eyes in the VENT, turn off the GENERATOR!',
+  shadow: 'Tip: when you hear a creak, TURN AROUND. If Shadow is in the back door, press ELECTRIC!'
+};
+
+document.querySelectorAll('.mon').forEach(el => el.innerHTML = SVG[el.dataset.m]);
+$('#elec').innerHTML = SVG.electric;
+$('#strikeFace').innerHTML = SVG.watcher;
+$('#shadowMon').innerHTML = SVG.shadow;
+$('#cards').innerHTML = [
+  ['bombi', 'Comes to one of your doors. Press <b>LIGHT</b> to see him. If he is there, <b>CLOSE THE DOOR</b>!', 'lit'],
+  ['lomi', 'Just like Bombi, but <b>much faster</b>! Be quick!', 'lit'],
+  ['electric', 'Pops up at the vent. <b>Tap him</b> to look at him and he goes away.', ''],
+  ['crawly', 'Crawls into your <b>VENT</b> (yellow eyes!). Turn off the <b>GENERATOR</b> and he crawls away. But no power for a few seconds!', 'dim'],
+  ['shadow', 'Sneaks to the <b>open door behind you</b>. Listen for a creak, <b>TURN AROUND</b>, and press <b>ELECTRIC</b> to zap him away!', 'dim'],
+  ['watcher', 'Breaks in if you break the rules: <b>don\'t stare at the camera</b>, and <b>open the door again</b> after you close it. 3 broken rules = attack!', '']
+].map(([id, t, bg]) => `<div class="card"><div class="pic ${bg}">${SVG[id]}</div><b>${NAMES[id]}</b><br>${t}</div>`).join('');
+
+// ---------- Sound ----------
+let AC = null, buzzOsc = null;
+function audio() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) {}
+}
+function out(pan) {
+  if (pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; p.connect(AC.destination); return p; }
+  return AC.destination;
+}
+function tone(f, d, type = 'square', v = .08, pan = 0, slide = 0, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(out(pan)); o.start(t); o.stop(t + d + .02);
+}
+function noise(d, v = .2, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, len = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, len, AC.sampleRate), data = b.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = v;
+  s.buffer = b; s.connect(g); g.connect(AC.destination); s.start(t);
+}
+const sfx = {
+  steps(side, fast) { const pan = side === 'L' ? -.9 : .9, gap = fast ? .14 : .35; for (let i = 0; i < 4; i++) tone(70, .12, 'sine', .45, pan, 40, i * gap); },
+  door() { noise(.12, .25); tone(90, .15, 'square', .1, 0, 50); },
+  light() { tone(1400, .04, 'square', .03); },
+  leave(side) { tone(380, .35, 'triangle', .08, side === 'L' ? -.8 : side === 'R' ? .8 : 0, 160); },
+  strike() { tone(300, .4, 'square', .12, 0, 120); tone(310, .4, 'square', .08, 0, 125, .05); },
+  scream() { noise(1.3, .35); tone(900, 1.2, 'sawtooth', .18, 0, 180); },
+  poof() { tone(600, .25, 'sine', .1, 0, 1600); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .12, 0, 0, i * .15)); },
+  clank() { for (let i = 0; i < 5; i++) { tone(1800 + Math.random() * 900, .06, 'square', .05, 0, 0, i * .18); tone(240, .08, 'triangle', .1, 0, 0, i * .18); } },
+  creak() { tone(140, 1.1, 'sawtooth', .07, 0, 260); tone(150, 1.1, 'sawtooth', .04, 0, 230, .1); },
+  genOff() { tone(220, .9, 'sawtooth', .1, 0, 30); },
+  genOn() { tone(60, .6, 'sawtooth', .08, 0, 180); tone(1000, .05, 'square', .04, 0, 0, .55); },
+  zap() { noise(.5, .3); tone(1500, .5, 'sawtooth', .12, 0, 80); },
+  whoosh() { noise(.18, .08); },
+  buzz(on) {
+    if (!AC) return;
+    if (on && !buzzOsc) {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = 58; g.gain.value = .035;
+      o.connect(g); g.connect(AC.destination); o.start(); buzzOsc = o;
+    } else if (!on && buzzOsc) { buzzOsc.stop(); buzzOsc = null; }
+  }
+};
+
+// ---------- Game ----------
+let S = null, nightReached = 1, last = 0, msgTimer = 0;
+try { nightReached = Math.max(1, parseInt(localStorage.getItem('bombiNight')) || 1); } catch (e) {}
+function cfg(n) {
+  if (n === 1) return { // Night 1: extra easy
+    bombiAway: [22, 34], lomiAway: [32, 48], crawlyAway: [36, 52], shadowAway: [40, 56],
+    bombiGrace: 10, lomiGrace: 6, crawlyGrace: 9, shadowGrace: 9,
+    elecAway: [32, 46], elecGrace: 8,
+    camLimit: 8, doorLimit: 7, leaveAfter: 2, genOff: 3, shockCD: 2.5
+  };
+  return {
+    bombiAway: [Math.max(7, 20 - 2.5 * n), Math.max(12, 32 - 3.5 * n)],
+    lomiAway: [Math.max(9, 26 - 3 * n), Math.max(15, 40 - 4.5 * n)],
+    crawlyAway: [Math.max(12, 32 - 4 * n), Math.max(20, 48 - 5 * n)],
+    shadowAway: [Math.max(12, 34 - 4 * n), Math.max(20, 50 - 5 * n)],
+    bombiGrace: Math.max(3.5, 8 - .8 * n),
+    lomiGrace: Math.max(1.8, 4.2 - .45 * n),
+    crawlyGrace: Math.max(3.5, 7.5 - .8 * n),
+    shadowGrace: Math.max(3.5, 7.5 - .8 * n),
+    elecAway: [Math.max(10, 28 - 3 * n), Math.max(18, 42 - 4 * n)],
+    elecGrace: Math.max(2.8, 6 - .6 * n),
+    camLimit: 6, doorLimit: 5, leaveAfter: 2.5, genOff: 3, shockCD: 3
+  };
+}
+const KIND = { bombi: 'door', lomi: 'door', crawly: 'vent', shadow: 'back' };
+const FIRST = { bombi: 5, lomi: 16, crawly: 22, shadow: 38 };
+function resetMon(m, first) {
+  const c = S.c[m.id + 'Away'];
+  m.state = 'away'; m.side = pick(['L', 'R']); m.blockT = 0;
+  m.total = m.timer = rand(c[0], c[1]) + (first ? FIRST[m.id] * (S.night === 1 ? 1.6 : 1 / Math.sqrt(S.night)) : 0);
+}
+function newNight(n) {
+  S = {
+    night: n, c: cfg(n), t: 0, hourLen: 30, running: true,
+    doors: { L: { closed: false, empty: 0 }, R: { closed: false, empty: 0 } },
+    lights: { L: 0, R: 0 }, cam: { open: false, t: 0, sel: 'stage' }, strikes: 0,
+    mons: ['bombi', 'lomi', 'crawly', 'shadow'].map(id => ({ id, kind: KIND[id] })),
+    elec: { here: false, timer: 0, left: 0 }, camKey: '',
+    gen: { on: true, offT: 0 }, back: false, shockCD: 0
+  };
+  S.mons.forEach(m => resetMon(m, true));
+  S.elec.timer = rand(...S.c.elecAway) + 10;
+  $('#night').textContent = 'Night ' + n;
+  document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show'));
+  setCam(false); setBack(false);
+  say(n === 1 ? 'Listen for footsteps… then check the LIGHTS!' : 'Night ' + n + '. They are faster now…');
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+const mon = id => S.mons.find(m => m.id === id);
+function say(t) { $('#msg').textContent = t; $('#msg').style.opacity = 1; msgTimer = 3.5; }
+
+function update(dt) {
+  S.t += dt;
+  if (S.t >= S.hourLen * 6) return win();
+  if ((msgTimer -= dt) <= 0) $('#msg').style.opacity = 0;
+  if (S.shockCD > 0) S.shockCD -= dt;
+
+  for (const s of ['L', 'R']) if (S.lights[s] > 0) S.lights[s] -= dt;
+
+  // Generator
+  if (!S.gen.on && (S.gen.offT -= dt) <= 0) { S.gen.on = true; sfx.genOn(); say('🔌 The power is back on.'); }
+
+  for (const m of S.mons) {
+    if (m.state === 'away') {
+      if ((m.timer -= dt) > 0) continue;
+      m.state = 'here'; m.blockT = 0; m.left = S.c[m.id + 'Grace'];
+      if (m.kind === 'door') { sfx.steps(m.side, m.id === 'lomi'); say(m.id === 'lomi' ? 'Quick footsteps…!' : 'You hear footsteps…'); }
+      if (m.kind === 'vent') { sfx.clank(); say('Clank clank… something is in the VENT! Turn off the GENERATOR!'); }
+      if (m.kind === 'back') { sfx.creak(); say('Creeeak… something is behind you! TURN AROUND!'); }
+      continue;
+    }
+    if (m.kind === 'door') {
+      if (S.doors[m.side].closed) {
+        if ((m.blockT += dt) >= S.c.leaveAfter) {
+          sfx.leave(m.side);
+          say(NAMES[m.id] + ' went away. Open the ' + (m.side === 'L' ? 'LEFT' : 'RIGHT') + ' door!');
+          resetMon(m);
+        }
+      } else if ((m.left -= dt) <= 0) return scare(m.id, m.side);
+    } else if (m.kind === 'vent') {
+      if (!S.gen.on) { sfx.leave(''); say('Crawly crawled away! 🕷️'); resetMon(m); }
+      else if ((m.left -= dt) <= 0) return scare('crawly', 'T');
+    } else if (m.kind === 'back') {
+      if (m.state === 'zapped') { if ((m.zapT -= dt) <= 0) resetMon(m); }
+      else if ((m.left -= dt) <= 0) return scare('shadow', 'B');
+    }
+  }
+
+  // Watcher rule: don't keep a door closed when nobody is there
+  for (const s of ['L', 'R']) {
+    const d = S.doors[s], someone = S.mons.some(m => m.kind === 'door' && m.state === 'here' && m.side === s);
+    if (d.closed && !someone) {
+      if ((d.empty += dt) >= S.c.doorLimit) { d.closed = false; d.empty = 0; sfx.door(); if (strike('You forgot to open the door!')) return; }
+    } else d.empty = 0;
+  }
+
+  // Watcher rule: don't stare at the camera
+  if (S.cam.open && (S.cam.t += dt) >= S.c.camLimit) { setCam(false); if (strike('You watched the camera too long!')) return; }
+
+  // Electric
+  const e = S.elec;
+  if (!e.here) {
+    if ((e.timer -= dt) <= 0) { e.here = true; e.left = S.c.elecGrace; sfx.buzz(true); say('⚡ Electric is here! LOOK at him (tap him)!'); }
+  } else if ((e.left -= dt) <= 0) return scare('electric');
+}
+
+function strike(reason) {
+  S.strikes++;
+  sfx.strike();
+  $('#strikeText').innerHTML = 'RULE BROKEN!<br>' + reason + '<br>' + S.strikes + ' / 3';
+  $('#strike').classList.add('show');
+  clearTimeout(strike.t); strike.t = setTimeout(() => $('#strike').classList.remove('show'), 1600);
+  if (S.strikes >= 3) { $('#strike').classList.remove('show'); scare('watcher'); return true; }
+  return false;
+}
+
+// ---------- Cameras ----------
+const CAMS = [
+  ['stage', 'CAM 1 · STAGE'], ['hl', 'CAM 2 · LEFT HALL'], ['hr', 'CAM 3 · RIGHT HALL'], ['vent', 'CAM 4 · VENTS'],
+  ['back', 'CAM 5 · BACK HALL'], ['gen', 'CAM 6 · GENERATOR'], ['office', 'CAM 7 · OFFICE']
+];
+const MAPTXT = {
+  stage: ['CAM 1', 'STAGE'], hl: ['CAM 2', 'LEFT HALL<br>→ left door'], hr: ['CAM 3', 'RIGHT HALL<br>right door ←'],
+  vent: ['CAM 4', 'VENT'], back: ['CAM 5', 'BACK HALL<br>↑ back door'], gen: ['CAM 6', 'GENERATOR'],
+  office: ['CAM 7', 'OFFICE<br>🙂 YOU']
+};
+const HINTS = {
+  stage: 'Bombi and Lomi start here', hl: 'This hall goes to your LEFT door', hr: 'This hall goes to your RIGHT door',
+  vent: 'The vent above your desk', back: 'Behind you! Goes to your back door', gen: 'Crawly hides here first',
+  office: 'This is your room!'
+};
+$('#camGrid').innerHTML = CAMS.map(([id]) => `<button data-c="${id}" style="grid-area:${id}">${MAPTXT[id][0]}<br><small>${MAPTXT[id][1]}</small></button>`).join('');
+function rooms(m) {
+  const near = m.timer < m.total * .45;
+  if (m.kind === 'door') return m.state === 'here' ? ['h' + m.side.toLowerCase()] : [near ? 'h' + m.side.toLowerCase() : 'stage'];
+  if (m.kind === 'vent') return m.state === 'here' ? ['vent', 'office'] : [near ? 'vent' : 'gen'];
+  if (m.state !== 'away') return ['back', 'office'];
+  return near ? ['back'] : [];
+}
+function label(m, room) {
+  if (m.state === 'away') return '';
+  if (m.kind === 'door') return 'AT THE DOOR!';
+  if (m.kind === 'vent') return room === 'office' ? 'IN YOUR VENT!' : 'ALMOST IN!';
+  return m.state === 'zapped' ? 'ZAPPED!' : 'BEHIND YOU!';
+}
+function camContent(room) {
+  const list = S.mons.filter(m => rooms(m).includes(room)).map(m => ({ id: m.id, l: label(m, room) }));
+  if (room === 'office' && S.elec.here) list.push({ id: 'electric', l: 'IN YOUR ROOM!' });
+  return list;
+}
+function renderCam() {
+  $('#camwarn i').style.width = Math.min(100, S.cam.t / S.c.camLimit * 100) + '%';
+  const sel = S.cam.sel, list = camContent(sel);
+  const key = sel + JSON.stringify(list) + S.gen.on + CAMS.map(([id]) => camContent(id).length).join();
+  if (key === S.camKey) return;
+  S.camKey = key;
+  $('#feed').className = 'f-' + sel;
+  $('#feedName').textContent = CAMS.find(c => c[0] === sel)[1];
+  $('#feedHint').textContent = HINTS[sel];
+  let html = list.map(x => `<div class="m">${SVG[x.id]}${x.l}</div>`).join('');
+  if (sel === 'gen') html = `<div class="m" style="color:${S.gen.on ? '#7f7' : '#f66'};filter:none"><svg viewBox="0 0 100 80"><rect x="10" y="20" width="80" height="55" rx="6" fill="#3a4a3a" stroke="#9f9" stroke-width="3"/><path d="M52 28 L38 50 L50 50 L44 68 L62 42 L50 42 Z" fill="${S.gen.on ? '#ffe14a' : '#555'}"/><rect x="22" y="8" width="10" height="12" fill="#3a4a3a" stroke="#9f9" stroke-width="2"/></svg>GENERATOR ${S.gen.on ? 'ON' : 'OFF'}</div>` + html;
+  if (!html) html = `<div class="empty">${sel === 'office' ? 'Nobody here… just you 🙂' : 'Nobody here…'}</div>`;
+  $('#feedWho').innerHTML = html;
+  document.querySelectorAll('#camGrid button').forEach(b => {
+    b.classList.toggle('sel', b.dataset.c === sel);
+    b.classList.toggle('alert', camContent(b.dataset.c).length > 0 && b.dataset.c !== 'gen');
+  });
+}
+
+function render() {
+  const hr = Math.floor(S.t / S.hourLen);
+  $('#clock').textContent = (hr === 0 ? 12 : hr) + ' AM';
+  document.querySelectorAll('#strikes span').forEach((el, i) => el.classList.toggle('x', i < S.strikes));
+  const busy = S.cam.open || S.back, power = S.gen.on;
+  for (const s of ['L', 'R']) {
+    const dw = $('#dw' + s), d = S.doors[s];
+    dw.classList.toggle('closed', d.closed);
+    dw.classList.toggle('lit', S.lights[s] > 0 && power);
+    dw.classList.toggle('warn', d.empty > 1.5);
+    dw.querySelector('.warnbar i').style.width = Math.min(100, d.empty / S.c.doorLimit * 100) + '%';
+    dw.querySelectorAll('.mon').forEach(el => {
+      el.classList.toggle('here', S.mons.some(m => m.id === el.dataset.m && m.state === 'here' && m.side === s));
+    });
+    $('#light' + s).classList.toggle('on', S.lights[s] > 0 && power);
+    $('#light' + s).disabled = busy || !power;
+    $('#door' + s).disabled = busy;
+    $('#door' + s).classList.toggle('on', d.closed);
+    $('#door' + s).textContent = d.closed ? 'OPEN' : 'CLOSE';
+  }
+  $('#elec').classList.toggle('here', S.elec.here);
+  $('#office').classList.toggle('zap', S.elec.here);
+  $('#office').classList.toggle('nopower', !power);
+  $('#vent').classList.toggle('crawly', mon('crawly').state === 'here');
+  // bottom bar
+  const gb = $('#genBtn');
+  gb.classList.toggle('off', !power);
+  gb.textContent = power ? '🔌 GENERATOR' : '🔌 OFF… ' + Math.ceil(S.gen.offT);
+  gb.disabled = busy || !power;
+  $('#camBtn').classList.toggle('on', S.cam.open);
+  $('#camBtn').textContent = S.cam.open ? '📷 CLOSE CAM' : '📷 CAMERA';
+  $('#camBtn').disabled = S.back || (!power && !S.cam.open);
+  $('#turnBtn').classList.toggle('on', S.back);
+  $('#turnBtn').textContent = S.back ? '↪ TURN BACK' : '↩ TURN AROUND';
+  $('#turnBtn').disabled = S.cam.open;
+  // back door
+  const sh = mon('shadow'), sm = $('#shadowMon');
+  sm.classList.toggle('here', sh.state === 'here');
+  sm.classList.toggle('zapped', sh.state === 'zapped');
+  const sb = $('#shockBtn');
+  sb.disabled = !power || S.shockCD > 0;
+  sb.textContent = !power ? '⚡ NO POWER' : S.shockCD > 0 ? '⚡ charging… ' + Math.ceil(S.shockCD) : '⚡ ELECTRIC';
+  if (S.cam.open) renderCam();
+}
+
+function loop(now) {
+  if (!S || !S.running) return;
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  update(dt);
+  if (S.running) { render(); requestAnimationFrame(loop); }
+}
+
+function stop() { S.running = false; sfx.buzz(false); setCam(false); setBack(false); }
+
+// ---------- Jumpscare animation ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function staticFor(ms) {
+  const cv = $('#staticCv'), ctx = cv.getContext('2d'), img = ctx.createImageData(cv.width, cv.height);
+  cv.style.display = 'block'; noise(ms / 1000, .12);
+  const end = performance.now() + ms;
+  return new Promise(res => {
+    (function f() {
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+      ctx.putImageData(img, 0, 0);
+      if (performance.now() < end) requestAnimationFrame(f); else { cv.style.display = 'none'; res(); }
+    })();
+  });
+}
+function fxScratch() {
+  $('#fx').innerHTML = `<svg class="scratch" viewBox="0 0 100 100" preserveAspectRatio="none"><g stroke="#d0102a" stroke-width="10" stroke-linecap="round" fill="none">
+    <path pathLength="1" vector-effect="non-scaling-stroke" d="M20 5 L60 95"/><path pathLength="1" vector-effect="non-scaling-stroke" style="animation-delay:.07s" d="M35 3 L75 92"/><path pathLength="1" vector-effect="non-scaling-stroke" style="animation-delay:.14s" d="M50 6 L90 96"/></g></svg>`;
+}
+function boltsSvg(n) {
+  let s = '';
+  for (let b = 0; b < n; b++) {
+    let x = Math.random() * 100, y = 0, pts = `${x.toFixed(1)},0`;
+    while (y < 100) { y += 8 + Math.random() * 10; x += (Math.random() - .5) * 18; pts += ` ${x.toFixed(1)},${y.toFixed(1)}`; }
+    s += `<polyline class="bolt" style="animation-delay:${(b * .05).toFixed(2)}s" points="${pts}" fill="none" stroke="${b % 2 ? '#fff' : '#4aa8ff'}" stroke-width="${b % 2 ? 3 : 7}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${s}</svg>`;
+}
+function chompSound(delay = 0) { noise(.12, .35, delay); tone(160, .15, 'square', .2, 0, 60, delay); }
+async function eat(id, s) {
+  const sc = $('#scare'), r = $('#rusher'), z = $('#zoom');
+  sc.classList.add('eat');
+  tone(90, 1.6, 'sawtooth', .13, 0, 45); // growl, mouth opening
+  // hop, hop, HOP towards you
+  for (let i = 0; i < 3; i++) {
+    const s1 = s * 1.3;
+    r.animate([{ transform: `translate(0,0) scale(${s})` }, { transform: `translate(0,-12vh) scale(${(s + s1) / 2})`, offset: .5 }, { transform: `translate(0,0) scale(${s1})` }],
+      { duration: 360, easing: 'ease-in-out', fill: 'forwards' });
+    await sleep(360);
+    tone(55, .25, 'sine', .6, 0, 35); noise(.1, .25);
+    sc.animate([{ transform: 'translateY(8px)' }, { transform: 'translateY(-5px)' }, { transform: 'none' }], { duration: 160 });
+    s = s1;
+    await sleep(150);
+  }
+  // …into the mouth!
+  const m = $('#bob .mouth').getBoundingClientRect();
+  const mx = m.left + m.width / 2, my = m.top + m.height / 2;
+  z.style.transformOrigin = `${mx}px ${my}px`;
+  const zA = z.animate([{ transform: 'none' }, { transform: `translate(${innerWidth / 2 - mx}px, ${innerHeight / 2 - my}px) scale(30)` }],
+    { duration: 700, easing: 'ease-in', fill: 'forwards' });
+  tone(500, .7, 'sine', .15, 0, 80);
+  await sleep(700);
+  // inside the tummy
+  $('#munchTxt').textContent = `You're inside ${NAMES[id]}'s tummy!`;
+  $('#munch').classList.add('show');
+  tone(320, .45, 'sine', .25, 0, 70);
+  for (let i = 0; i < 4; i++) chompSound(.5 + i * .25);
+  await sleep(1700);
+  $('#munch').classList.remove('show');
+  zA.cancel(); z.style.transformOrigin = '';
+}
+let scaring = false;
+async function scare(id, side) {
+  if (scaring) return;
+  scaring = true;
+  stop(); render();
+  const sc = $('#scare'), r = $('#rusher'), flash = $('#flash');
+  $('#bob').innerHTML = SVG[id];
+  $('#fx').innerHTML = '';
+  r.getAnimations().forEach(a => a.cancel());
+  r.style.opacity = 0; r.style.transform = '';
+  sc.className = 'overlay show dark ' + id;
+  $('#boo').textContent = id === 'shadow' ? 'BEHIND YOU!' : 'BOO!';
+
+  // 1. Lights go out
+  tone(420, .7, 'sawtooth', .08, 0, 40);
+  await sleep(id === 'watcher' ? 1000 : 550);
+
+  // 2. The monster comes at you
+  const start = side === 'L' ? 'translate(-38vw, 10vh) scale(.12)' : side === 'R' ? 'translate(38vw, 10vh) scale(.12)'
+    : side === 'T' ? 'translate(0, -38vh) scale(.12)' : 'translate(0, 10vh) scale(.12)';
+  if (id === 'shadow') {
+    // heartbeat in the dark, getting faster…
+    sc.classList.add('red');
+    let t = 0;
+    for (let i = 0; i < 6; i++) { const gap = .5 - i * .06; tone(55, .14, 'sine', .5, 0, 35, t); tone(50, .12, 'sine', .4, 0, 32, t + .16); t += gap; }
+    await sleep(t * 1000);
+    // …then he glitches closer and closer
+    const spots = [[-30, -6, .3], [28, 4, .45], [-14, 2, .65], [10, 0, .85]];
+    for (const [x, y, s] of spots) {
+      r.style.transform = `translate(${x}vw, ${y}vh) scale(${s})`; r.style.opacity = 1;
+      noise(.09, .3); tone(200 + Math.random() * 1600, .09, 'square', .06);
+      await sleep(160);
+      r.style.opacity = 0;
+      await sleep(240);
+    }
+    sfx.creak();
+    r.animate([{ transform: 'scale(.9)', opacity: 1 }, { transform: 'scale(1.45)', opacity: 1 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+    await sleep(110);
+  } else if (id === 'watcher') {
+    const slow = 1500;
+    r.animate([{ transform: 'scale(.35)', opacity: 0 }, { opacity: .25, offset: .4 }, { opacity: 0, offset: .5 }, { opacity: .45, offset: .7 }, { transform: 'scale(.5)', opacity: .5 }],
+      { duration: slow, fill: 'forwards' });
+    tone(55, slow / 1000, 'sine', .25, 0, 45);
+    await sleep(slow);
+    r.animate([{ transform: 'scale(.5)', opacity: .5 }, { transform: 'scale(1.25)', opacity: 1 }], { duration: 120, easing: 'ease-in', fill: 'forwards' });
+    await sleep(120);
+  } else {
+    const dur = { bombi: 1000, lomi: 450, electric: 750, crawly: 650 }[id];
+    sc.style.setProperty('--ws', id === 'lomi' || id === 'crawly' ? '.08s' : '.22s');
+    sc.classList.add('walk');
+    if (id === 'electric') { sfx.buzz(true); $('#fx').innerHTML = boltsSvg(5); }
+    if (id === 'crawly') sfx.clank();
+    const dir = side === 'L' ? -1 : side === 'R' ? 1 : 0;
+    const steps = (id === 'electric' || id === 'crawly') ? 0 : Math.round(dur / (id === 'lomi' ? 90 : 220));
+    for (let i = 0; i < steps; i++) tone(70, .12, 'sine', .3 + i * .08, dir * (1 - i / steps), 40, i * (dur / steps) / 1000);
+    r.animate([{ transform: start, opacity: 0 }, { opacity: 1, offset: .12 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }],
+      { duration: dur, easing: 'ease-in', fill: 'forwards' });
+    await sleep(dur);
+    sfx.buzz(false);
+    r.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+  }
+
+  // 3. SCREAM!
+  sc.classList.remove('walk', 'dark');
+  sc.classList.add('go');
+  if (id === 'shadow') { noise(1.4, .4); tone(120, 1.3, 'sawtooth', .2, 0, 55); tone(127, 1.3, 'sawtooth', .16, 0, 58); tone(700, 1.1, 'square', .07, 0, 90); }
+  else sfx.scream();
+  if (id === 'lomi') fxScratch();
+  if (id === 'electric') { $('#fx').innerHTML = boltsSvg(5); sfx.buzz(true); }
+  const col = { bombi: '#ff3030', lomi: '#ff2050', electric: '#9fd4ff', watcher: '#ffffff', crawly: '#ffd000', shadow: '#a040ff' }[id];
+  flash.animate([{ opacity: .9, background: col }, { opacity: 0, background: col }, { opacity: .6, background: '#fff' }, { opacity: 0 }],
+    { duration: 600, easing: 'ease-out' });
+  await sleep(1000);
+  sfx.buzz(false);
+
+  // 4. It jumps at you and eats you!
+  await eat(id, id === 'shadow' ? 1.45 : id === 'watcher' ? 1.25 : 1.3);
+
+  // 5. TV static, then game over
+  await staticFor(650);
+  sc.className = 'overlay';
+  $('#fx').innerHTML = '';
+  scaring = false;
+  $('#overSub').textContent = NAMES[id] + ' ate you! 😱';
+  $('#overTip').textContent = TIPS[id];
+  $('#over').classList.add('show');
+}
+
+function win() {
+  stop(); sfx.win();
+  const n = S.night;
+  nightReached = Math.max(nightReached, Math.min(5, n + 1));
+  try { localStorage.setItem('bombiNight', nightReached); } catch (e) {}
+  $('#winSub').textContent = n >= 5 ? 'You beat ALL 5 nights! You are a champion! 🏆' : 'You survived Night ' + n + '!';
+  $('#nextBtn').textContent = n >= 5 ? 'PLAY NIGHT 5 AGAIN' : 'NIGHT ' + (n + 1);
+  $('#win').classList.add('show');
+}
+function setCam(on) {
+  if (!S) return;
+  S.cam.open = on; S.cam.t = 0; S.camKey = '';
+  $('#cam').classList.toggle('open', on);
+  if (on) tone(800, .05, 'square', .04);
+}
+function setBack(on) {
+  if (!S) return;
+  S.back = on;
+  $('#back').classList.toggle('open', on);
+}
+function showMenu() {
+  document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show'));
+  $('#startBtn').textContent = 'START NIGHT ' + nightReached;
+  $('#menu').classList.add('show');
+}
+
+// ---------- Controls ----------
+const live = () => S && S.running;
+function tap(el, fn) { el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (!el.disabled) fn(e); }); }
+for (const s of ['L', 'R']) {
+  tap($('#light' + s), () => { if (!live()) return; S.lights[s] = S.lights[s] > 0 ? 0 : 2.5; sfx.light(); });
+  tap($('#door' + s), () => { if (!live()) return; const d = S.doors[s]; d.closed = !d.closed; d.empty = 0; sfx.door(); });
+}
+tap($('#camBtn'), () => { if (live()) setCam(!S.cam.open); });
+document.querySelectorAll('#camGrid button').forEach(b => tap(b, () => { if (!live()) return; S.cam.sel = b.dataset.c; S.camKey = ''; tone(900, .04, 'square', .03); }));
+tap($('#turnBtn'), () => { if (!live()) return; setBack(!S.back); sfx.whoosh(); });
+tap($('#genBtn'), () => {
+  if (!live() || !S.gen.on) return;
+  S.gen.on = false; S.gen.offT = S.c.genOff; S.lights.L = S.lights.R = 0;
+  sfx.genOff();
+  if (mon('crawly').state !== 'here') say('🔌 Generator off. No lights for a moment!');
+});
+tap($('#shockBtn'), () => {
+  if (!live() || !S.gen.on || S.shockCD > 0) return;
+  S.shockCD = S.c.shockCD; sfx.zap();
+  $('#backfx').innerHTML = boltsSvg(4);
+  setTimeout(() => $('#backfx').innerHTML = '', 600);
+  const sh = mon('shadow');
+  if (sh.state === 'here') { sh.state = 'zapped'; sh.zapT = .8; say('⚡ ZAP! Shadow ran away!'); }
+});
+tap($('#elec'), () => {
+  if (!live() || !S.elec.here) return;
+  S.elec.here = false; S.elec.timer = rand(...S.c.elecAway); sfx.buzz(false); sfx.poof();
+  say('You looked at Electric. He zapped away! ✨');
+});
+tap($('#startBtn'), () => newNight(nightReached));
+tap($('#retryBtn'), () => newNight(S.night));
+tap($('#nextBtn'), () => newNight(Math.min(5, S.night + 1)));
+tap($('#menuBtn'), showMenu);
+tap($('#menuBtn2'), showMenu);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && S.running) last = performance.now(); });
+$('#startBtn').textContent = 'START NIGHT ' + nightReached;
+</script>
+</body>
+</html>
